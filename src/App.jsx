@@ -1,6 +1,51 @@
 import { useEffect, useMemo, useState } from "react";
 
+const emptyIngredient = () => ({
+  id: "empty-ingredient",
+  name: "نمک",
+  quantity: 0,
+  unit: "کیلوگرم",
+  price: 0,
+});
+
 const defaultProducts = {
+  "turkey-ham": {
+    name: "ژامبون بوقلمون",
+    icon: "ب",
+    ingredients: [emptyIngredient()],
+    packCount: 0,
+    packWeight: 0,
+    sellPrice: 0,
+  },
+  "chicken-dry-sausage": {
+    name: "کالباس خشک مرغ",
+    icon: "م",
+    ingredients: [emptyIngredient()],
+  },
+  "cheese-cocktail-sausage": {
+    name: "سوسیس کوکتل پنیری",
+    icon: "پ",
+    ingredients: [emptyIngredient()],
+    packCount: 0,
+    packWeight: 0,
+    sellPrice: 0,
+  },
+  "bulgarian-sausage": {
+    name: "سوسیس بلغاری",
+    icon: "ب",
+    ingredients: [emptyIngredient()],
+    packCount: 0,
+    packWeight: 0,
+    sellPrice: 0,
+  },
+  "german-sausage": {
+    name: "سوسیس آلمانی",
+    icon: "آ",
+    ingredients: [emptyIngredient()],
+    packCount: 0,
+    packWeight: 0,
+    sellPrice: 0,
+  },
   "kabab-meat": {
     name: "کباب لقمه گوشت",
     icon: "گ",
@@ -53,50 +98,6 @@ const defaultProducts = {
     packWeight: 400,
     sellPrice: 550000,
   },
-  "kalbas-meat": {
-    name: "کالباس گوشت",
-    icon: "گ",
-    ingredients: [
-      {
-        id: 1,
-        name: "گوشت قرمز",
-        quantity: 3,
-        unit: "کیلوگرم",
-        price: 1200000,
-      },
-      { id: 2, name: "چربی گوشت", quantity: 1, unit: "کیلوگرم", price: 900000 },
-      { id: 3, name: "نشاسته", quantity: 250, unit: "گرم", price: 180000 },
-      {
-        id: 4,
-        name: "ادویه کالباس",
-        quantity: 80,
-        unit: "گرم",
-        price: 1500000,
-      },
-    ],
-    packCount: 10,
-    packWeight: 500,
-    sellPrice: 300000,
-  },
-  "kalbas-chicken": {
-    name: "کالباس مرغ",
-    icon: "م",
-    ingredients: [
-      { id: 1, name: "گوشت مرغ", quantity: 3, unit: "کیلوگرم", price: 800000 },
-      { id: 2, name: "چربی مرغ", quantity: 1, unit: "کیلوگرم", price: 500000 },
-      { id: 3, name: "نشاسته", quantity: 250, unit: "گرم", price: 180000 },
-      {
-        id: 4,
-        name: "ادویه کالباس",
-        quantity: 80,
-        unit: "گرم",
-        price: 1500000,
-      },
-    ],
-    packCount: 10,
-    packWeight: 500,
-    sellPrice: 300000,
-  },
   falafel: {
     name: "فلافل",
     icon: "ف",
@@ -120,7 +121,10 @@ const loadCustomProducts = () => {
   }
 };
 const makeInitial = (product) => ({
-  ingredients: product.ingredients.map((row) => ({ ...row })),
+  ingredients:
+    Array.isArray(product.ingredients) && product.ingredients.length > 0
+      ? product.ingredients.map((row) => ({ ...row }))
+      : [emptyIngredient()],
   extras: [
     { id: "packaging", name: "بسته‌بندی", amount: 0 },
     { id: "energy", name: "آب و انرژی", amount: 0 },
@@ -135,7 +139,12 @@ const makeInitial = (product) => ({
 const restoreData = (product, savedData) => {
   const initial = makeInitial(product);
   if (!savedData) return initial;
-  const parsed = JSON.parse(savedData);
+  const saved = JSON.parse(savedData);
+  const parsed = saved && typeof saved === "object" ? saved : {};
+  const ingredients =
+    Array.isArray(parsed.ingredients) && parsed.ingredients.length > 0
+      ? parsed.ingredients
+      : initial.ingredients;
   const extras = Array.isArray(parsed.extras)
     ? parsed.extras
     : Object.entries(parsed.extras || {}).map(([id, amount]) => ({
@@ -149,7 +158,7 @@ const restoreData = (product, savedData) => {
           }[id] || id,
         amount,
       }));
-  return { ...initial, ...parsed, extras };
+  return { ...initial, ...parsed, ingredients, extras };
 };
 const toman = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 });
 const quantityFormat = new Intl.NumberFormat("fa-IR", {
@@ -257,7 +266,7 @@ function App() {
     const newProduct = {
       name,
       icon: name[0],
-      ingredients: [],
+      ingredients: [emptyIngredient()],
       packCount: 0,
       packWeight: 0,
       sellPrice: 0,
@@ -339,10 +348,13 @@ function App() {
       ],
     }));
   const removeIngredient = (id) =>
-    setData((prev) => ({
-      ...prev,
-      ingredients: prev.ingredients.filter((row) => row.id !== id),
-    }));
+    setData((prev) => {
+      const ingredients = prev.ingredients.filter((row) => row.id !== id);
+      return {
+        ...prev,
+        ingredients: ingredients.length > 0 ? ingredients : [emptyIngredient()],
+      };
+    });
   const addExtra = () =>
     setData((prev) => ({
       ...prev,
@@ -399,7 +411,10 @@ function App() {
               وزن هر بسته: {toman.format(number(data.packWeight))} گرم
             </span>
             <span>قیمت فروش هر بسته: {money(data.sellPrice)}</span>
-            <span>پورسانت بازاریاب: {quantityFormat.format(number(data.commission))}٪</span>
+            <span>
+              پورسانت بازاریاب: {quantityFormat.format(number(data.commission))}
+              ٪
+            </span>
           </div>
         </header>
         <div className="report-layout">
@@ -489,7 +504,12 @@ function App() {
                 </div>
                 <div>
                   <dt>وزن کل تولید</dt>
-                  <dd>{toman.format(number(data.packCount) * number(data.packWeight))} گرم</dd>
+                  <dd>
+                    {toman.format(
+                      number(data.packCount) * number(data.packWeight),
+                    )}{" "}
+                    گرم
+                  </dd>
                 </div>
                 <div>
                   <dt>وزن هر بسته</dt>
@@ -516,7 +536,8 @@ function App() {
           </div>
         </div>
         <footer className="report-footer">
-          همهٔ مبالغ به تومان هستند. سود باقیمانده بر پایهٔ هزینه‌های واردشده محاسبه شده است.
+          همهٔ مبالغ به تومان هستند. سود باقیمانده بر پایهٔ هزینه‌های واردشده
+          محاسبه شده است.
         </footer>
       </section>
       <header className="topbar">
