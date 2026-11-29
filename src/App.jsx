@@ -257,6 +257,7 @@ function App() {
   }, [recipes, selectedRecipeId]);
 
   const [ratioAnchor, setRatioAnchor] = useState({ id: null, value: "" });
+  const [ratioScaleTarget, setRatioScaleTarget] = useState(null);
 
   // مدال تأیید اعمال روی نوبت جاری
   const [showApplyModal, setShowApplyModal] = useState(false);
@@ -269,6 +270,7 @@ function App() {
 
   useEffect(() => {
     setRatioAnchor({ id: null, value: "" });
+    setRatioScaleTarget(null);
   }, [selectedRecipeId]);
 
   useEffect(() => {
@@ -488,7 +490,53 @@ function App() {
   };
 
   // ====== منطق محاسبات نسبت و تناسب ======
+  const baseRatioTotals = useMemo(() => {
+    if (!activeRecipe) return { totalWeight: 0, totalPrice: 0 };
+    return activeRecipe.ingredients.reduce(
+      (totals, item) => {
+        const { weightInKg, rowCost } = calculateIngredientWeightAndCost(
+          item.quantity,
+          item.unit,
+          item.price,
+          item.name,
+        );
+        totals.totalWeight += weightInKg;
+        totals.totalPrice += rowCost;
+        return totals;
+      },
+      { totalWeight: 0, totalPrice: 0 },
+    );
+  }, [activeRecipe]);
+
+  const allRecipePricesEntered = useMemo(() => {
+    const pricedIngredients = activeRecipe?.ingredients.filter(
+      (item) => number(item.quantity) > 0,
+    );
+    return Boolean(
+      pricedIngredients?.length &&
+        pricedIngredients.every(
+          (item) => item.priceEntered || number(item.price) > 0,
+        ),
+    );
+  }, [activeRecipe]);
+
   const ratioFactor = useMemo(() => {
+    if (ratioScaleTarget?.type === "weight") {
+      if (ratioScaleTarget.value === "" || baseRatioTotals.totalWeight <= 0)
+        return 1;
+      return number(ratioScaleTarget.value) / baseRatioTotals.totalWeight;
+    }
+    if (ratioScaleTarget?.type === "price") {
+      if (
+        ratioScaleTarget.value === "" ||
+        !allRecipePricesEntered ||
+        baseRatioTotals.totalPrice <= 0
+      ) {
+        return 1;
+      }
+      return number(ratioScaleTarget.value) / baseRatioTotals.totalPrice;
+    }
+    if (ratioScaleTarget?.type !== "ingredient") return 1;
     if (!activeRecipe || !ratioAnchor.id || ratioAnchor.value === "") return 1;
     const targetItem = activeRecipe.ingredients.find(
       (item) => item.id === ratioAnchor.id,
@@ -496,12 +544,19 @@ function App() {
     if (!targetItem || number(targetItem.quantity) === 0) return 1;
     const inputVal = number(ratioAnchor.value);
     return inputVal / number(targetItem.quantity);
-  }, [activeRecipe, ratioAnchor]);
+  }, [
+    activeRecipe,
+    allRecipePricesEntered,
+    baseRatioTotals,
+    ratioAnchor,
+    ratioScaleTarget,
+  ]);
 
   const calculatedRatioIngredients = useMemo(() => {
     if (!activeRecipe) return [];
     return activeRecipe.ingredients.map((item) => {
-      const isAnchor = item.id === ratioAnchor.id;
+      const isAnchor =
+        ratioScaleTarget?.type === "ingredient" && item.id === ratioAnchor.id;
       const baseQty = number(item.quantity);
       const computedQty =
         isAnchor && ratioAnchor.value !== ""
@@ -523,7 +578,7 @@ function App() {
         rowCost,
       };
     });
-  }, [activeRecipe, ratioFactor, ratioAnchor]);
+  }, [activeRecipe, ratioFactor, ratioAnchor, ratioScaleTarget]);
 
   // مجموع وزن و قیمت کل مواد در ماشین‌حساب تناسب
   const ratioTotals = useMemo(() => {
@@ -566,6 +621,7 @@ function App() {
                       ? number(val)
                       : val,
                 };
+                if (field === "price") updated.priceEntered = val !== "";
                 if (
                   isEgg &&
                   nextUnit === "عدد" &&
@@ -1278,8 +1334,8 @@ function App() {
               <p className="eyebrow">ابزار فرمولاسیون و مقیاس‌پذیری</p>
               <h1>ماشین‌حساب نسبت و تناسب دستورات</h1>
               <p className="intro">
-                مقادیر و قیمت مواد را تنظیم کنید؛ با تغییر وزن هر جزء، مقادیر،
-                وزن کل و هزینه‌ها محاسبه می‌شوند.
+                با تغییر مقدار یک ماده یا وزن کل، بقیه مواد متناسب محاسبه
+                می‌شوند؛ برای هدف هزینه، قیمت همه مواد را وارد کنید.
               </p>
             </div>
 
@@ -1341,7 +1397,7 @@ function App() {
                       </h2>
                       <p>
                         {ratioMode === "calculate"
-                          ? "مقدار دلخواه را وارد کنید؛ هزینه مواد و مقادیر بقیه اجزا به‌روز می‌شوند."
+                          ? "مقدار یک ماده یا وزن کل را وارد کنید؛ برای محاسبه بر اساس بودجه، قیمت همه مواد لازم است."
                           : "مقادیر و قیمت‌های استاندارد این دستور را تنظیم کنید."}
                       </p>
                       {/* <span className="step ratio-mode-label">
@@ -1406,6 +1462,7 @@ function App() {
                         <tr
                           key={item.id}
                           className={
+                            ratioScaleTarget?.type === "ingredient" &&
                             ratioAnchor.id === item.id
                               ? "anchor-active-row"
                               : ""
@@ -1439,21 +1496,29 @@ function App() {
                                   step="any"
                                   placeholder="مقدار جدید..."
                                   value={
+                                    ratioScaleTarget?.type === "ingredient" &&
                                     ratioAnchor.id === item.id
                                       ? ratioAnchor.value
                                       : item.calculatedQuantity || ""
                                   }
-                                  onChange={(e) =>
+                                  onChange={(e) => {
+                                    setRatioScaleTarget({
+                                      type: "ingredient",
+                                      value: "",
+                                    });
                                     setRatioAnchor({
                                       id: item.id,
                                       value: e.target.value,
-                                    })
-                                  }
+                                    });
+                                  }}
                                 />
                                 <span className="unit-label">{item.unit}</span>
                               </div>
-                              {ratioAnchor.id != null &&
-                                ratioAnchor.id !== item.id &&
+                              {((ratioScaleTarget?.type === "ingredient" &&
+                                ratioAnchor.id != null &&
+                                ratioAnchor.id !== item.id) ||
+                                ratioScaleTarget?.type === "weight" ||
+                                ratioScaleTarget?.type === "price") &&
                                 item.unit === "عدد" &&
                                 item.name.includes("تخم") &&
                                 Math.ceil(item.calculatedQuantity) >
@@ -1524,7 +1589,11 @@ function App() {
                                 type="number"
                                 className="table-input price-input"
                                 min="0"
-                                value={item.price || 0}
+                                value={
+                                  item.priceEntered || number(item.price) > 0
+                                    ? item.price
+                                    : ""
+                                }
                                 onChange={(e) =>
                                   updateRecipeBaseItem(
                                     item.id,
@@ -1538,10 +1607,15 @@ function App() {
                                 type="number"
                                 className="table-input price-input"
                                 min="0"
-                                value={item.price || 0}
+                                value={
+                                  item.priceEntered || number(item.price) > 0
+                                    ? item.price
+                                    : ""
+                                }
                                 onChange={(e) => {
                                   // بروزرسانی موقت قیمت در حالت محاسبه
-                                  const newPrice = number(e.target.value);
+                                  const enteredPrice = e.target.value;
+                                  const newPrice = number(enteredPrice);
                                   setRecipes((prev) =>
                                     prev.map((r) =>
                                       r.id === selectedRecipeId
@@ -1550,7 +1624,12 @@ function App() {
                                             ingredients: r.ingredients.map(
                                               (ing) =>
                                                 ing.id === item.id
-                                                  ? { ...ing, price: newPrice }
+                                                  ? {
+                                                      ...ing,
+                                                      price: newPrice,
+                                                      priceEntered:
+                                                        enteredPrice !== "",
+                                                    }
                                                   : ing,
                                             ),
                                           }
@@ -1583,32 +1662,86 @@ function App() {
 
                 {ratioMode === "calculate" && (
                   <div className="ratio-footer-summary">
-                    <div className="ratio-multiplier-note">
-                      <span>ضریب تغییر فرمول:</span>
-                      <strong>
-                        {quantityFormat.format(Number(ratioFactor.toFixed(3)))}{" "}
-                        برابر
-                      </strong>
-                      <span className="sep-dot">·</span>
-                      <span>وزن کل مواد:</span>
-                      <strong>
-                        {quantityFormat.format(
-                          Number(ratioTotals.totalWeight.toFixed(3)),
-                        )}{" "}
-                        کیلوگرم
-                      </strong>
-                      <span className="sep-dot">·</span>
-                      <span>قیمت کل مواد:</span>
-                      <strong className="total-price-highlight">
-                        {money(ratioTotals.totalPrice)}
-                      </strong>
+                    <div className="ratio-targets-line">
+                      <label className="ratio-target-item">
+                        <span>وزن کل مواد</span>
+                        <span className="ratio-target-input-wrap">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={
+                              ratioScaleTarget?.type === "weight"
+                                ? ratioScaleTarget.value
+                                : Number(ratioTotals.totalWeight.toFixed(3))
+                            }
+                            onChange={(e) =>
+                              setRatioScaleTarget({
+                                type: "weight",
+                                value: e.target.value,
+                              })
+                            }
+                            aria-label="وزن هدف کل مواد به کیلوگرم"
+                          />
+                          <small>کیلوگرم</small>
+                        </span>
+                      </label>
+                      <label className="ratio-target-item">
+                        <span>قیمت کل مواد</span>
+                        <span className="ratio-target-input-wrap">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={
+                              allRecipePricesEntered &&
+                              ratioScaleTarget?.type === "price"
+                                ? ratioScaleTarget.value
+                                : Math.round(ratioTotals.totalPrice)
+                            }
+                            disabled={
+                              !allRecipePricesEntered ||
+                              baseRatioTotals.totalPrice <= 0
+                            }
+                            onChange={(e) =>
+                              setRatioScaleTarget({
+                                type: "price",
+                                value: e.target.value,
+                              })
+                            }
+                            aria-label="هزینه هدف کل مواد به تومان"
+                          />
+                          <small>تومان</small>
+                        </span>
+                        {!allRecipePricesEntered ? (
+                          <small className="ratio-price-warning">
+                            ابتدا قیمت همهٔ مواد را وارد کنید.
+                          </small>
+                        ) : baseRatioTotals.totalPrice <= 0 ? (
+                          <small className="ratio-price-warning">
+                            جمع هزینهٔ پایه باید بیشتر از صفر باشد.
+                          </small>
+                        ) : null}
+                      </label>
                     </div>
-                    <button
-                      className="reset-button"
-                      onClick={() => setRatioAnchor({ id: null, value: "" })}
-                    >
-                      ↺ بازنشانی مقادیر به دستور پایه
-                    </button>
+                    <div className="ratio-controls-line">
+                      <div className="ratio-multiplier-note">
+                        <span>ضریب تغییر فرمول:</span>
+                        <strong>
+                          {quantityFormat.format(Number(ratioFactor.toFixed(3)))}{" "}
+                          برابر
+                        </strong>
+                      </div>
+                      <button
+                        className="reset-button"
+                        onClick={() => {
+                          setRatioAnchor({ id: null, value: "" });
+                          setRatioScaleTarget(null);
+                        }}
+                      >
+                        ↺ بازنشانی مقادیر به دستور پایه
+                      </button>
+                    </div>
                   </div>
                 )}
               </section>

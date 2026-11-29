@@ -1596,14 +1596,83 @@ input[type="number"] {
 }
 /* استایل‌های تکمیلی برای مدال و جزئیات ماشین‌حساب */
 .ratio-footer-summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
+  display: grid;
   gap: 12px;
   margin-top: 14px;
   padding-top: 14px;
   border-top: 1px solid var(--line);
+}
+
+.ratio-targets-line {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.ratio-target-item {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: #556057;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ratio-target-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 9px;
+  border: 1px solid #dfe7e0;
+  border-radius: 6px;
+  background: #fbfdfb;
+}
+
+.ratio-target-input-wrap:focus-within {
+  border-color: #7fa88b;
+  outline: 2px solid #c3ddcc;
+}
+
+.ratio-target-input-wrap input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #256849;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ratio-target-input-wrap input:disabled {
+  color: #8c938d;
+  cursor: not-allowed;
+}
+
+.ratio-target-input-wrap small {
+  flex: 0 0 auto;
+  color: #7c847d;
+  font-size: 10px;
+}
+
+.ratio-price-warning {
+  color: #a95140;
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.ratio-controls-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .ratio-multiplier-note {
