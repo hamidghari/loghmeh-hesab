@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 
 const emptyIngredient = () => ({
-  id: "empty-ingredient",
-  name: "نمک",
+  id: Date.now() + Math.random(),
+  name: "",
   quantity: 0,
   unit: "کیلوگرم",
   price: 0,
@@ -60,7 +60,45 @@ const defaultProducts = {
     sellPrice: 550000,
   },
 };
+
 const customProductsKey = "loghmeh-hesab-custom-products-v1";
+const recipesStorageKey = "loghmeh-hesab-saved-recipes-v1";
+
+const defaultRecipes = [
+  {
+    id: "recipe-bulgarian",
+    name: "سوسیس بلغاری",
+    ingredients: [
+      {
+        id: 101,
+        name: "گوشت گوساله",
+        quantity: 1,
+        unit: "کیلوگرم",
+        price: 1200000,
+      },
+      { id: 102, name: "روغن مایع", quantity: 120, unit: "گرم", price: 150000 },
+      { id: 103, name: "تخم‌مرغ", quantity: 1, unit: "عدد", price: 90000 },
+      { id: 104, name: "شیر خشک", quantity: 40, unit: "گرم", price: 400000 },
+      { id: 105, name: "آرد گندم", quantity: 50, unit: "گرم", price: 40000 },
+      {
+        id: 106,
+        name: "یخ / آب پودر شده",
+        quantity: 250,
+        unit: "گرم",
+        price: 0,
+      },
+      {
+        id: 107,
+        name: "میکس ادویه بلغاری",
+        quantity: 35,
+        unit: "گرم",
+        price: 2000000,
+      },
+      { id: 108, name: "سیر تازه", quantity: 25, unit: "گرم", price: 100000 },
+    ],
+  },
+];
+
 const loadCustomProducts = () => {
   try {
     return JSON.parse(localStorage.getItem(customProductsKey) || "{}");
@@ -68,6 +106,16 @@ const loadCustomProducts = () => {
     return {};
   }
 };
+
+const loadSavedRecipes = () => {
+  try {
+    const data = localStorage.getItem(recipesStorageKey);
+    return data ? JSON.parse(data) : defaultRecipes;
+  } catch {
+    return defaultRecipes;
+  }
+};
+
 const makeInitial = (product) => ({
   ingredients:
     Array.isArray(product.ingredients) && product.ingredients.length > 0
@@ -84,6 +132,7 @@ const makeInitial = (product) => ({
   sellPrice: product.sellPrice,
   commission: 0,
 });
+
 const restoreData = (product, savedData) => {
   const initial = makeInitial(product);
   if (!savedData) return initial;
@@ -108,11 +157,44 @@ const restoreData = (product, savedData) => {
       }));
   return { ...initial, ...parsed, ingredients, extras };
 };
+
 const toman = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 });
 const quantityFormat = new Intl.NumberFormat("fa-IR", {
   maximumFractionDigits: 3,
 });
 const number = (value) => Number(value) || 0;
+
+// تابع کمکی برای محاسبه وزن و هزینه اقلام (شامل استاندارد تخم‌مرغ ۶۰ گرمی برای واحد عدد)
+const calculateIngredientWeightAndCost = (qty, unit, price, name = "") => {
+  let weightInKg = 0;
+  const q = number(qty);
+  const p = number(price);
+
+  if (unit === "کیلوگرم" || unit === "لیتر") {
+    weightInKg = q;
+  } else if (unit === "گرم") {
+    weightInKg = q / 1000;
+  } else if (unit === "عدد") {
+    // اگر واحد عدد است و نام یا خود کالا تخم‌مرغ است، هر عدد معادل ۶۰ گرم (۰.۰۶ کیلو) در نظر گرفته می‌شود
+    const isEgg = name.includes("تخم");
+    const defaultEggWeightKg = 0.06;
+    weightInKg = isEgg ? q * defaultEggWeightKg : 0; // اگر عدد غیر تخم‌مرغ باشد وزن وزنی ندارد مگر تعریف شود
+  }
+
+  // محاسبه هزینه ردیف
+  let rowCost = 0;
+  if (unit === "گرم") {
+    rowCost = (q * p) / 1000;
+  } else if (unit === "کیلوگرم" || unit === "لیتر") {
+    rowCost = q * p;
+  } else if (unit === "عدد") {
+    const isEgg = name.includes("تخم");
+    rowCost = isEgg ? q * 0.06 * p : q * p; // اگر قیمت هر عدد باشد یا قیمت کیلویی تخم مرغ
+  }
+
+  return { weightInKg, rowCost };
+};
+
 function Field({ label, value, onChange, suffix, min = 0, step = 1 }) {
   return (
     <label className="field">
@@ -130,7 +212,9 @@ function Field({ label, value, onChange, suffix, min = 0, step = 1 }) {
     </label>
   );
 }
+
 function App() {
+  const [activeTab, setActiveTab] = useState("cost"); // "cost" | "ratio"
   const [customProducts, setCustomProducts] = useState(loadCustomProducts);
   const products = useMemo(
     () => ({ ...defaultProducts, ...customProducts }),
@@ -142,6 +226,7 @@ function App() {
   });
   const product = products[activeProduct];
   const storageKey = `loghmeh-hesab-state-v1-${activeProduct}`;
+
   const [data, setData] = useState(() => {
     try {
       const saved = localStorage.getItem(
@@ -152,13 +237,44 @@ function App() {
       return makeInitial(products[activeProduct]);
     }
   });
+
   const [saved, setSaved] = useState(false);
   const [isAddingProduct, setIsAddingProduct] = useState(false);
   const [newProductName, setNewProductName] = useState("");
   const [productNameError, setProductNameError] = useState("");
+
+  // ====== ماشین‌حساب نسبت و تناسب ======
+  const [recipes, setRecipes] = useState(loadSavedRecipes);
+  const [selectedRecipeId, setSelectedRecipeId] = useState(() => {
+    const list = loadSavedRecipes();
+    return list.length > 0 ? list[0].id : null;
+  });
+  const [newRecipeTitle, setNewRecipeTitle] = useState("");
+  const [ratioMode, setRatioMode] = useState("calculate"); // "calculate" | "edit-recipe"
+
+  const activeRecipe = useMemo(() => {
+    return recipes.find((r) => r.id === selectedRecipeId) || null;
+  }, [recipes, selectedRecipeId]);
+
+  const [ratioAnchor, setRatioAnchor] = useState({ id: null, value: "" });
+
+  // مدال تأیید اعمال روی نوبت جاری
+  const [showApplyModal, setShowApplyModal] = useState(false);
+  const [targetApplyProductKey, setTargetApplyProductKey] =
+    useState(activeProduct);
+
+  useEffect(() => {
+    localStorage.setItem(recipesStorageKey, JSON.stringify(recipes));
+  }, [recipes]);
+
+  useEffect(() => {
+    setRatioAnchor({ id: null, value: "" });
+  }, [selectedRecipeId]);
+
   useEffect(() => {
     localStorage.setItem(customProductsKey, JSON.stringify(customProducts));
   }, [customProducts]);
+
   useEffect(() => {
     const onHashChange = () => {
       const id = window.location.hash.replace(/^#product-/, "");
@@ -182,6 +298,7 @@ function App() {
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, [activeProduct, products]);
+
   const switchProduct = (id) => {
     window.location.hash = `product-${id}`;
     setActiveProduct(id);
@@ -199,6 +316,7 @@ function App() {
       setData(makeInitial(products[id]));
     }
   };
+
   const addProduct = (event) => {
     event.preventDefault();
     const name = newProductName.trim();
@@ -227,6 +345,7 @@ function App() {
     setProductNameError("");
     setIsAddingProduct(false);
   };
+
   const removeProduct = (id, item) => {
     if (!window.confirm(`محصول «${item.name}» و همه اطلاعاتش حذف شود؟`)) return;
     setCustomProducts((current) => {
@@ -236,23 +355,28 @@ function App() {
     });
     try {
       localStorage.removeItem(`loghmeh-hesab-state-v1-${id}`);
-    } catch {
-      // The product is removed from the visible list even if storage is unavailable.
-    }
+    } catch {}
     if (activeProduct === id) switchProduct("kabab-meat");
   };
+
   useEffect(() => {
     localStorage.setItem(storageKey, JSON.stringify(data));
     setSaved(true);
     const timer = setTimeout(() => setSaved(false), 1300);
     return () => clearTimeout(timer);
   }, [data, storageKey]);
+
+  // محاسبه هزینه‌ها در تب اول با استفاده از تابع هوشمند جدید
   const calc = useMemo(() => {
     const materials = data.ingredients.reduce(
       (sum, row) =>
         sum +
-        (number(row.quantity) * number(row.price)) /
-          (row.unit === "گرم" ? 1000 : 1),
+        calculateIngredientWeightAndCost(
+          row.quantity,
+          row.unit,
+          row.price,
+          row.name,
+        ).rowCost,
       0,
     );
     const extras = data.extras.reduce(
@@ -274,7 +398,9 @@ function App() {
       perPack,
     };
   }, [data]);
+
   const update = (key, value) => setData((prev) => ({ ...prev, [key]: value }));
+
   const editIngredient = (id, key, value) =>
     setData((prev) => ({
       ...prev,
@@ -287,14 +413,22 @@ function App() {
           : row,
       ),
     }));
+
   const addIngredient = () =>
     setData((prev) => ({
       ...prev,
       ingredients: [
         ...prev.ingredients,
-        { id: Date.now(), name: "", quantity: 0, unit: "کیلوگرم", price: 0 },
+        {
+          id: Date.now() + Math.random(),
+          name: "",
+          quantity: 0,
+          unit: "کیلوگرم",
+          price: 0,
+        },
       ],
     }));
+
   const removeIngredient = (id) =>
     setData((prev) => {
       const ingredients = prev.ingredients.filter((row) => row.id !== id);
@@ -303,11 +437,13 @@ function App() {
         ingredients: ingredients.length > 0 ? ingredients : [emptyIngredient()],
       };
     });
+
   const addExtra = () =>
     setData((prev) => ({
       ...prev,
       extras: [...prev.extras, { id: Date.now(), name: "", amount: 0 }],
     }));
+
   const editExtra = (id, key, value) =>
     setData((prev) => ({
       ...prev,
@@ -317,23 +453,29 @@ function App() {
           : row,
       ),
     }));
+
   const removeExtra = (id) =>
     setData((prev) => ({
       ...prev,
       extras: prev.extras.filter((row) => row.id !== id),
     }));
+
   const reset = () => {
     if (window.confirm(`اطلاعات ${product.name} به مقادیر اولیه برگردد؟`))
       setData(makeInitial(product));
   };
+
   const money = (value) => `${toman.format(Math.round(value))} تومان`;
+
   const persianDateParts = new Intl.DateTimeFormat("fa-IR", {
     calendar: "persian",
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
   }).formatToParts(new Date());
+
   const reportDate = `${persianDateParts.find((part) => part.type === "day").value}-${persianDateParts.find((part) => part.type === "month").value}-${persianDateParts.find((part) => part.type === "year").value}`;
+
   const printReport = () => {
     const safeProductName = product.name
       .trim()
@@ -344,8 +486,209 @@ function App() {
     window.print();
     document.title = previousTitle;
   };
+
+  // ====== منطق محاسبات نسبت و تناسب ======
+  const ratioFactor = useMemo(() => {
+    if (!activeRecipe || !ratioAnchor.id || ratioAnchor.value === "") return 1;
+    const targetItem = activeRecipe.ingredients.find(
+      (item) => item.id === ratioAnchor.id,
+    );
+    if (!targetItem || number(targetItem.quantity) === 0) return 1;
+    const inputVal = number(ratioAnchor.value);
+    return inputVal / number(targetItem.quantity);
+  }, [activeRecipe, ratioAnchor]);
+
+  const calculatedRatioIngredients = useMemo(() => {
+    if (!activeRecipe) return [];
+    return activeRecipe.ingredients.map((item) => {
+      const isAnchor = item.id === ratioAnchor.id;
+      const baseQty = number(item.quantity);
+      const computedQty =
+        isAnchor && ratioAnchor.value !== ""
+          ? number(ratioAnchor.value)
+          : Number((baseQty * ratioFactor).toFixed(3));
+
+      const itemPrice = number(item.price);
+      const { weightInKg, rowCost } = calculateIngredientWeightAndCost(
+        computedQty,
+        item.unit,
+        itemPrice,
+        item.name,
+      );
+
+      return {
+        ...item,
+        calculatedQuantity: computedQty,
+        weightInKg,
+        rowCost,
+      };
+    });
+  }, [activeRecipe, ratioFactor, ratioAnchor]);
+
+  // مجموع وزن و قیمت کل مواد در ماشین‌حساب تناسب
+  const ratioTotals = useMemo(() => {
+    let totalWeight = 0;
+    let totalPrice = 0;
+    calculatedRatioIngredients.forEach((item) => {
+      totalWeight += item.weightInKg;
+      totalPrice += item.rowCost;
+    });
+    return { totalWeight, totalPrice };
+  }, [calculatedRatioIngredients]);
+
+  const updateRecipeBaseItem = (ingId, field, val) => {
+    setRecipes((prev) =>
+      prev.map((r) =>
+        r.id === selectedRecipeId
+          ? {
+              ...r,
+              ingredients: r.ingredients.map((ing) =>
+                ing.id === ingId
+                  ? {
+                      ...ing,
+                      [field]:
+                        field === "quantity" || field === "price"
+                          ? number(val)
+                          : val,
+                    }
+                  : ing,
+              ),
+            }
+          : r,
+      ),
+    );
+  };
+
+  const addRecipeBaseItem = () => {
+    setRecipes((prev) =>
+      prev.map((r) =>
+        r.id === selectedRecipeId
+          ? {
+              ...r,
+              ingredients: [
+                ...r.ingredients,
+                {
+                  id: Date.now() + Math.random(),
+                  name: "",
+                  quantity: 0,
+                  unit: "کیلوگرم",
+                  price: 0,
+                },
+              ],
+            }
+          : r,
+      ),
+    );
+  };
+
+  const removeRecipeBaseItem = (ingId) => {
+    setRecipes((prev) =>
+      prev.map((r) =>
+        r.id === selectedRecipeId
+          ? {
+              ...r,
+              ingredients: r.ingredients.filter((ing) => ing.id !== ingId),
+            }
+          : r,
+      ),
+    );
+  };
+
+  const createNewRecipe = (e) => {
+    e.preventDefault();
+    const name = newRecipeTitle.trim();
+    if (!name) return;
+    const newRec = {
+      id: `recipe-${Date.now()}`,
+      name,
+      ingredients: [
+        {
+          id: Date.now(),
+          name: "گوشت",
+          quantity: 1,
+          unit: "کیلوگرم",
+          price: 0,
+        },
+      ],
+    };
+    setRecipes((prev) => [...prev, newRec]);
+    setSelectedRecipeId(newRec.id);
+    setNewRecipeTitle("");
+    setRatioMode("edit-recipe");
+  };
+
+  const deleteCurrentRecipe = () => {
+    if (!activeRecipe) return;
+    if (
+      !window.confirm(
+        `آیا از حذف دستور ثبت‌شده «${activeRecipe.name}» مطمئن هستید؟`,
+      )
+    )
+      return;
+    const remaining = recipes.filter((r) => r.id !== activeRecipe.id);
+    setRecipes(remaining);
+    setSelectedRecipeId(remaining.length > 0 ? remaining[0].id : null);
+  };
+
+  // تأیید نهایی اعمال مقادیر تناسب روی محصول انتخابی
+  const confirmApplyToProduct = () => {
+    const targetProductObj = products[targetApplyProductKey];
+    if (!targetProductObj || !calculatedRatioIngredients.length) return;
+
+    if (
+      !window.confirm(
+        `آیا مایلید این مقادیر محاسبه‌شده به عنوان مواد اولیه محصول «${targetProductObj.name}» جایگزین شوند؟`,
+      )
+    )
+      return;
+
+    const newIngredients = calculatedRatioIngredients.map((item) => {
+      // پیدا کردن اطلاعات قبلی در محصول هدف جهت حفظ قیمت اگر موجود بود
+      const savedStateData = JSON.parse(
+        localStorage.getItem(
+          `loghmeh-hesab-state-v1-${targetApplyProductKey}`,
+        ) || "{}",
+      );
+      const existingList =
+        savedStateData.ingredients || targetProductObj.ingredients || [];
+      const prevMatched = existingList.find((p) => p.name === item.name);
+
+      return {
+        id: Date.now() + Math.random(),
+        name: item.name,
+        quantity: item.calculatedQuantity,
+        unit: item.unit,
+        price: prevMatched ? prevMatched.price : number(item.price),
+      };
+    });
+
+    // به‌روزرسانی لوکال استوریج و state مربوط به محصول هدف
+    const targetStorageKey = `loghmeh-hesab-state-v1-${targetApplyProductKey}`;
+    const targetCurrentData = restoreData(
+      targetProductObj,
+      localStorage.getItem(targetStorageKey),
+    );
+    const updatedTargetData = {
+      ...targetCurrentData,
+      ingredients: newIngredients,
+    };
+
+    localStorage.setItem(targetStorageKey, JSON.stringify(updatedTargetData));
+
+    // اگر محصول هدف همین محصول فعال است، state را هم آپدیت کن
+    if (targetApplyProductKey === activeProduct) {
+      setData(updatedTargetData);
+    } else {
+      switchProduct(targetApplyProductKey);
+    }
+
+    setShowApplyModal(false);
+    setActiveTab("cost");
+  };
+
   return (
     <main className="app-shell">
+      {/* گزارش پرینت */}
       <section className="print-report" aria-label="گزارش تولید">
         <header className="report-header">
           <div>
@@ -388,8 +731,12 @@ function App() {
                       <td>{money(row.price)}</td>
                       <td>
                         {money(
-                          (number(row.quantity) * number(row.price)) /
-                            (row.unit === "گرم" ? 1000 : 1),
+                          calculateIngredientWeightAndCost(
+                            row.quantity,
+                            row.unit,
+                            row.price,
+                            row.name,
+                          ).rowCost,
                         )}
                       </td>
                     </tr>
@@ -488,6 +835,8 @@ function App() {
           محاسبه شده است.
         </footer>
       </section>
+
+      {/* هدر بالایی */}
       <header className="topbar">
         <a className="brand" href="#top" aria-label="لقمه‌حساب، خانه">
           <span className="brand-mark" aria-hidden="true">
@@ -501,354 +850,767 @@ function App() {
             لقمه‌حساب<small>حساب‌وکتابِ تولید</small>
           </span>
         </a>
-        <nav className="product-nav" aria-label="انتخاب محصول">
-          {Object.entries(products).map(([id, item]) => {
-            const tabClass = `product-tab ${id.startsWith("kabab-") ? "kabab-tab" : id.startsWith("kalbas-") ? "kalbas-tab" : id === "falafel" ? "falafel-tab" : "custom-tab"} ${activeProduct === id ? "active" : ""}`;
-            return (
-              <button
-                key={id}
-                className={tabClass}
-                onClick={() => switchProduct(id)}
-                aria-current={activeProduct === id ? "page" : undefined}
-              >
-                {item.name}
-              </button>
-            );
-          })}
-          {isAddingProduct ? (
-            <form className="product-create-form" onSubmit={addProduct}>
-              <input
-                autoFocus
-                aria-label="نام محصول جدید"
-                value={newProductName}
-                onChange={(event) => {
-                  setNewProductName(event.target.value);
-                  setProductNameError("");
-                }}
-                placeholder="نام محصول"
-              />
-              <button type="submit" className="create-product-button">
-                افزودن
-              </button>
-              <button
-                type="button"
-                className="cancel-product-button"
-                aria-label="لغو"
-                onClick={() => {
-                  setIsAddingProduct(false);
-                  setProductNameError("");
-                }}
-              >
-                ×
-              </button>
-              {productNameError && (
-                <small className="product-name-error">{productNameError}</small>
-              )}
-            </form>
-          ) : (
-            <button
-              className="add-product-tab"
-              onClick={() => setIsAddingProduct(true)}
-            >
-              <span aria-hidden="true">＋</span> افزودن محصول
-            </button>
-          )}
-        </nav>
+
+        <div className="module-tabs">
+          <button
+            className={`module-tab ${activeTab === "cost" ? "active" : ""}`}
+            onClick={() => setActiveTab("cost")}
+          >
+            💰 بهای تمام‌شده
+          </button>
+          <button
+            className={`module-tab ${activeTab === "ratio" ? "active" : ""}`}
+            onClick={() => setActiveTab("ratio")}
+          >
+            ⚖️ ماشین‌حساب تناسب دستور
+          </button>
+        </div>
+
         <div className="top-actions">
           <span className="save-state">
             <i className={saved ? "dot active" : "dot"} />
             {saved ? "ذخیره شد" : "ذخیره خودکار"}
           </span>
-          <button className="reset-button" onClick={reset}>
-            <span aria-hidden="true">↺</span> بازنشانی
-          </button>
+          {activeTab === "cost" && (
+            <button className="reset-button" onClick={reset}>
+              <span aria-hidden="true">↺</span> بازنشانی
+            </button>
+          )}
         </div>
       </header>
-      <div id="top" className="page-heading">
-        <div>
-          <p className="eyebrow">مدیریت هزینه تولید</p>
-          <div className="product-title-row">
-            <h1>بهای تمام‌شده {product.name}</h1>
-            {activeProduct.startsWith("custom-") && (
-              <button
-                className="delete-current-product"
-                onClick={() => removeProduct(activeProduct, product)}
-              >
-                حذف محصول
-              </button>
-            )}
-          </div>
-          <p className="intro">
-            مواد اولیه و هزینه‌ها را وارد کنید تا تصویر روشنی از هر نوبت تولید
-            داشته باشید.
-          </p>
-        </div>
-        <div className="batch-tag">
-          <span className="batch-icon">▦</span>
-          <span>
-            محاسبه این نوبت تولید
-            <small>{toman.format(number(data.packCount))} بسته</small>
-          </span>
-        </div>
-      </div>
-      <div className="workspace">
-        <div className="main-column">
-          <section className="panel ingredients-panel">
-            <div className="section-heading">
-              <div>
-                <span className="step">۰۱</span>
-                <div>
-                  <h2>مواد اولیه</h2>
-                  <p>قیمت مواد بر اساس کیلوگرم وارد می‌شود.</p>
-                </div>
-              </div>
-              <button className="add-button" onClick={addIngredient}>
-                <span>＋</span> افزودن ماده
-              </button>
-            </div>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>نام ماده</th>
-                    <th>مقدار</th>
-                    <th>واحد</th>
-                    <th>قیمت هر کیلو</th>
-                    <th>هزینه ردیف</th>
-                    <th>
-                      <span className="sr-only">حذف</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.ingredients.map((row) => (
-                    <tr key={row.id}>
-                      <td>
-                        <input
-                          className="name-input"
-                          aria-label="نام ماده"
-                          value={row.name}
-                          onChange={(e) =>
-                            editIngredient(row.id, "name", e.target.value)
-                          }
-                          placeholder="مثلاً گوشت"
-                        />
-                      </td>
-                      <td>
-                        <input
-                          className="table-input"
-                          aria-label="مقدار"
-                          type="number"
-                          min="0"
-                          step="any"
-                          value={row.quantity}
-                          onChange={(e) =>
-                            editIngredient(row.id, "quantity", e.target.value)
-                          }
-                        />
-                      </td>
-                      <td>
-                        <select
-                          aria-label="واحد مقدار"
-                          value={row.unit}
-                          onChange={(e) =>
-                            editIngredient(row.id, "unit", e.target.value)
-                          }
-                        >
-                          <option>کیلوگرم</option>
-                          <option>گرم</option>
-                        </select>
-                      </td>
-                      <td>
-                        <input
-                          className="table-input price-input"
-                          aria-label="قیمت هر کیلو به تومان"
-                          type="number"
-                          min="0"
-                          value={row.price}
-                          onChange={(e) =>
-                            editIngredient(row.id, "price", e.target.value)
-                          }
-                        />
-                      </td>
-                      <td className="row-cost">
-                        {money(
-                          (number(row.quantity) * number(row.price)) /
-                            (row.unit === "گرم" ? 1000 : 1),
-                        )}
-                      </td>
-                      <td>
-                        <button
-                          className="icon-button"
-                          aria-label={`حذف ${row.name || "ماده"}`}
-                          title="حذف ماده"
-                          onClick={() => removeIngredient(row.id)}
-                        >
-                          ×
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="materials-total">
-              <span>جمع هزینه مواد اولیه</span>
-              <strong>{money(calc.materials)}</strong>
-            </div>
-          </section>
-          <section className="panel">
-            <div className="section-heading">
-              <div>
-                <span className="step">۰۲</span>
-                <div>
-                  <h2>هزینه‌های دیگر</h2>
-                  <p>
-                    هزینه‌های این نوبت را وارد کنید و در صورت نیاز ردیف تازه
-                    بسازید.
-                  </p>
-                </div>
-              </div>
-              <button className="add-button" onClick={addExtra}>
-                <span>＋</span> افزودن هزینه
-              </button>
-            </div>
-            <div className="extra-list">
-              {data.extras.map((extra) => (
-                <div className="extra-row" key={extra.id}>
-                  <label className="extra-name-field">
-                    <span className="sr-only">عنوان هزینه</span>
-                    <input
-                      value={extra.name}
-                      onChange={(event) =>
-                        editExtra(extra.id, "name", event.target.value)
-                      }
-                      placeholder="مثلاً حمل‌ونقل"
-                    />
-                  </label>
-                  <label className="field">
-                    <span>مبلغ</span>
-                    <div className="input-wrap">
-                      <input
-                        type="number"
-                        min="0"
-                        value={extra.amount}
-                        onChange={(event) =>
-                          editExtra(extra.id, "amount", event.target.value)
-                        }
-                      />
-                      <small>تومان</small>
-                    </div>
-                  </label>
+
+      {/* تب اول: بهای تمام شده */}
+      {activeTab === "cost" && (
+        <>
+          <div className="product-nav-container">
+            <nav className="product-nav" aria-label="انتخاب محصول">
+              {Object.entries(products).map(([id, item]) => {
+                const tabClass = `product-tab ${id.startsWith("kabab-") ? "kabab-tab" : id.startsWith("kalbas-") ? "kalbas-tab" : id === "falafel" ? "falafel-tab" : "custom-tab"} ${activeProduct === id ? "active" : ""}`;
+                return (
                   <button
-                    className="icon-button extra-remove"
-                    aria-label={`حذف هزینه ${extra.name || "جدید"}`}
-                    title="حذف هزینه"
-                    onClick={() => removeExtra(extra.id)}
+                    key={id}
+                    className={tabClass}
+                    onClick={() => switchProduct(id)}
+                    aria-current={activeProduct === id ? "page" : undefined}
+                  >
+                    {item.name}
+                  </button>
+                );
+              })}
+              {isAddingProduct ? (
+                <form className="product-create-form" onSubmit={addProduct}>
+                  <input
+                    autoFocus
+                    aria-label="نام محصول جدید"
+                    value={newProductName}
+                    onChange={(event) => {
+                      setNewProductName(event.target.value);
+                      setProductNameError("");
+                    }}
+                    placeholder="نام محصول"
+                  />
+                  <button type="submit" className="create-product-button">
+                    افزودن
+                  </button>
+                  <button
+                    type="button"
+                    className="cancel-product-button"
+                    aria-label="لغو"
+                    onClick={() => {
+                      setIsAddingProduct(false);
+                      setProductNameError("");
+                    }}
                   >
                     ×
                   </button>
-                </div>
-              ))}
+                  {productNameError && (
+                    <small className="product-name-error">
+                      {productNameError}
+                    </small>
+                  )}
+                </form>
+              ) : (
+                <button
+                  className="add-product-tab"
+                  onClick={() => setIsAddingProduct(true)}
+                >
+                  <span aria-hidden="true">＋</span> افزودن محصول
+                </button>
+              )}
+            </nav>
+          </div>
+
+          <div id="top" className="page-heading">
+            <div>
+              <p className="eyebrow">مدیریت هزینه تولید</p>
+              <div className="product-title-row">
+                <h1>بهای تمام‌شده {product.name}</h1>
+                {activeProduct.startsWith("custom-") && (
+                  <button
+                    className="delete-current-product"
+                    onClick={() => removeProduct(activeProduct, product)}
+                  >
+                    حذف محصول
+                  </button>
+                )}
+              </div>
+              <p className="intro">
+                مواد اولیه و هزینه‌ها را وارد کنید تا تصویر روشنی از هر نوبت
+                تولید داشته باشید.
+              </p>
             </div>
-          </section>
-          <section className="panel">
-            <div className="section-heading">
-              <div>
-                <span className="step">۰۳</span>
+            <div className="batch-tag">
+              <span className="batch-icon">▦</span>
+              <span>
+                محاسبه این نوبت تولید
+                <small>{toman.format(number(data.packCount))} بسته</small>
+              </span>
+            </div>
+          </div>
+
+          <div className="workspace">
+            <div className="main-column">
+              <section className="panel ingredients-panel">
+                <div className="section-heading">
+                  <div>
+                    <span className="step">۰۱</span>
+                    <div>
+                      <h2>مواد اولیه</h2>
+                      <p>
+                        قیمت مواد بر اساس کیلوگرم، لیتر یا واحد وارد می‌شود.
+                      </p>
+                    </div>
+                  </div>
+                  <button className="add-button" onClick={addIngredient}>
+                    <span>＋</span> افزودن ماده
+                  </button>
+                </div>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>نام ماده</th>
+                        <th>مقدار</th>
+                        <th>واحد</th>
+                        <th>قیمت هر واحد/کیلو</th>
+                        <th>هزینه ردیف</th>
+                        <th>
+                          <span className="sr-only">حذف</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.ingredients.map((row) => (
+                        <tr key={row.id}>
+                          <td>
+                            <input
+                              className="name-input"
+                              aria-label="نام ماده"
+                              value={row.name}
+                              onChange={(e) =>
+                                editIngredient(row.id, "name", e.target.value)
+                              }
+                              placeholder="مثلاً گوشت"
+                            />
+                          </td>
+                          <td>
+                            <input
+                              className="table-input"
+                              aria-label="مقدار"
+                              type="number"
+                              min="0"
+                              step="any"
+                              value={row.quantity}
+                              onChange={(e) =>
+                                editIngredient(
+                                  row.id,
+                                  "quantity",
+                                  e.target.value,
+                                )
+                              }
+                            />
+                          </td>
+                          <td>
+                            <select
+                              aria-label="واحد مقدار"
+                              value={row.unit}
+                              onChange={(e) =>
+                                editIngredient(row.id, "unit", e.target.value)
+                              }
+                            >
+                              <option>کیلوگرم</option>
+                              <option>گرم</option>
+                              <option>لیتر</option>
+                              <option>عدد</option>
+                            </select>
+                          </td>
+                          <td>
+                            <input
+                              className="table-input price-input"
+                              aria-label="قیمت واحد به تومان"
+                              type="number"
+                              min="0"
+                              value={row.price}
+                              onChange={(e) =>
+                                editIngredient(row.id, "price", e.target.value)
+                              }
+                            />
+                          </td>
+                          <td className="row-cost">
+                            {money(
+                              calculateIngredientWeightAndCost(
+                                row.quantity,
+                                row.unit,
+                                row.price,
+                                row.name,
+                              ).rowCost,
+                            )}
+                          </td>
+                          <td>
+                            <button
+                              className="icon-button"
+                              aria-label={`حذف ${row.name || "ماده"}`}
+                              title="حذف ماده"
+                              onClick={() => removeIngredient(row.id)}
+                            >
+                              ×
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="materials-total">
+                  <span>جمع هزینه مواد اولیه</span>
+                  <strong>{money(calc.materials)}</strong>
+                </div>
+              </section>
+
+              <section className="panel">
+                <div className="section-heading">
+                  <div>
+                    <span className="step">۰۲</span>
+                    <div>
+                      <h2>هزینه‌های دیگر</h2>
+                      <p>
+                        هزینه‌های این نوبت را وارد کنید و در صورت نیاز ردیف تازه
+                        بسازید.
+                      </p>
+                    </div>
+                  </div>
+                  <button className="add-button" onClick={addExtra}>
+                    <span>＋</span> افزودن هزینه
+                  </button>
+                </div>
+                <div className="extra-list">
+                  {data.extras.map((extra) => (
+                    <div className="extra-row" key={extra.id}>
+                      <label className="extra-name-field">
+                        <span className="sr-only">عنوان هزینه</span>
+                        <input
+                          value={extra.name}
+                          onChange={(event) =>
+                            editExtra(extra.id, "name", event.target.value)
+                          }
+                          placeholder="مثلاً حمل‌ونقل"
+                        />
+                      </label>
+                      <label className="field">
+                        <span>مبلغ</span>
+                        <div className="input-wrap">
+                          <input
+                            type="number"
+                            min="0"
+                            value={extra.amount}
+                            onChange={(event) =>
+                              editExtra(extra.id, "amount", event.target.value)
+                            }
+                          />
+                          <small>تومان</small>
+                        </div>
+                      </label>
+                      <button
+                        className="icon-button extra-remove"
+                        aria-label={`حذف هزینه ${extra.name || "جدید"}`}
+                        title="حذف هزینه"
+                        onClick={() => removeExtra(extra.id)}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="panel">
+                <div className="section-heading">
+                  <div>
+                    <span className="step">۰۳</span>
+                    <div>
+                      <h2>مشخصات فروش</h2>
+                      <p>تعداد تولید، وزن هر بسته و قیمت فروش را تنظیم کنید.</p>
+                    </div>
+                  </div>
+                </div>
+                <div className="form-grid sales-grid">
+                  <Field
+                    label="تعداد بسته تولید"
+                    value={data.packCount}
+                    suffix="بسته"
+                    step="1"
+                    onChange={(v) => update("packCount", number(v))}
+                  />
+                  <Field
+                    label="وزن هر بسته"
+                    value={data.packWeight}
+                    suffix="گرم"
+                    onChange={(v) => update("packWeight", number(v))}
+                  />
+                  <Field
+                    label="قیمت فروش هر بسته"
+                    value={data.sellPrice}
+                    suffix="تومان"
+                    onChange={(v) => update("sellPrice", number(v))}
+                  />
+                  <Field
+                    label="پورسانت بازاریاب"
+                    value={data.commission}
+                    suffix="٪"
+                    step="0.1"
+                    onChange={(v) => update("commission", number(v))}
+                  />
+                </div>
+              </section>
+            </div>
+
+            <aside className="summary-panel">
+              <div className="summary-head">
+                <span className="summary-icon">↗</span>
                 <div>
-                  <h2>مشخصات فروش</h2>
-                  <p>تعداد تولید، وزن هر بسته و قیمت فروش را تنظیم کنید.</p>
+                  <p>خلاصه این نوبت</p>
+                  <small>ارقام به تومان</small>
                 </div>
               </div>
+              <button className="report-button" onClick={printReport}>
+                <span aria-hidden="true">▤</span> دریافت گزارش PDF
+              </button>
+              <div className="summary-lines">
+                <div>
+                  <span>هزینه مواد اولیه</span>
+                  <strong>{money(calc.materials)}</strong>
+                </div>
+                <div>
+                  <span>سایر هزینه‌های واردشده</span>
+                  <strong>{money(calc.extras)}</strong>
+                </div>
+                <div>
+                  <span>پورسانت بازاریاب</span>
+                  <strong>{money(calc.commission)}</strong>
+                </div>
+                <div className="summary-divider">
+                  <span>کل هزینه‌های محاسبه‌شده</span>
+                  <strong>{money(calc.total)}</strong>
+                </div>
+                <div>
+                  <span>هزینه تمام‌شده هر بسته</span>
+                  <strong>{money(calc.perPack)}</strong>
+                </div>
+                <div>
+                  <span>درآمد فروش این نوبت</span>
+                  <strong>{money(calc.revenue)}</strong>
+                </div>
+              </div>
+              <div
+                className={`remaining ${calc.remaining < 0 ? "negative" : ""}`}
+              >
+                <span>سود باقی‌مانده پس از هزینه‌های واردشده</span>
+                <strong>{money(calc.remaining)}</strong>
+                <small>
+                  هزینه‌هایی که وارد نشده‌اند در این محاسبه لحاظ نمی‌شوند؛ این
+                  مبلغ الزاماً سود خالص نیست.
+                </small>
+              </div>
+              <div className="batch-note">
+                <span>▤</span>
+                <p>
+                  وزن کل تولید
+                  <small>
+                    {toman.format(
+                      number(data.packCount) * number(data.packWeight),
+                    )}{" "}
+                    گرم
+                  </small>
+                </p>
+              </div>
+            </aside>
+          </div>
+        </>
+      )}
+
+      {/* تب دوم: ماشین‌حساب نسبت و تناسب فرمولاسیون */}
+      {activeTab === "ratio" && (
+        <div className="ratio-calculator-module">
+          <div className="page-heading">
+            <div>
+              <p className="eyebrow">ابزار فرمولاسیون و مقیاس‌پذیری</p>
+              <h1>ماشین‌حساب نسبت و تناسب دستورات</h1>
+              <p className="intro">
+                مقادیر و قیمت مواد را تنظیم کنید؛ با تغییر وزن هر جزء، مقادیر،
+                وزن کل و هزینه‌ها محاسبه می‌شوند.
+              </p>
             </div>
-            <div className="form-grid sales-grid">
-              <Field
-                label="تعداد بسته تولید"
-                value={data.packCount}
-                suffix="بسته"
-                step="1"
-                onChange={(v) => update("packCount", number(v))}
-              />
-              <Field
-                label="وزن هر بسته"
-                value={data.packWeight}
-                suffix="گرم"
-                onChange={(v) => update("packWeight", number(v))}
-              />
-              <Field
-                label="قیمت فروش هر بسته"
-                value={data.sellPrice}
-                suffix="تومان"
-                onChange={(v) => update("sellPrice", number(v))}
-              />
-              <Field
-                label="پورسانت بازاریاب"
-                value={data.commission}
-                suffix="٪"
-                step="0.1"
-                onChange={(v) => update("commission", number(v))}
-              />
+
+            <div className="ratio-actions-top">
+              <button
+                className={`tab-btn-pill ${ratioMode === "calculate" ? "active" : ""}`}
+                onClick={() => setRatioMode("calculate")}
+              >
+                ⚖️ حالت محاسبه تناسب
+              </button>
+              <button
+                className={`tab-btn-pill ${ratioMode === "edit-recipe" ? "active" : ""}`}
+                onClick={() => setRatioMode("edit-recipe")}
+              >
+                ✏️ ویرایش دستور پایه
+              </button>
             </div>
-          </section>
+          </div>
+
+          <div className="recipe-bar">
+            <div className="recipe-tabs">
+              {recipes.map((r) => (
+                <button
+                  key={r.id}
+                  className={`recipe-chip ${selectedRecipeId === r.id ? "active" : ""}`}
+                  onClick={() => setSelectedRecipeId(r.id)}
+                >
+                  📖 {r.name}
+                </button>
+              ))}
+            </div>
+
+            <form onSubmit={createNewRecipe} className="new-recipe-form">
+              <input
+                type="text"
+                placeholder="نام دستور جدید..."
+                value={newRecipeTitle}
+                onChange={(e) => setNewRecipeTitle(e.target.value)}
+              />
+              <button type="submit" className="add-button">
+                ＋ ثبت دستور جدید
+              </button>
+            </form>
+          </div>
+
+          {activeRecipe ? (
+            <div className="ratio-workspace">
+              <section className="panel">
+                <div className="section-heading">
+                  <div>
+                    <span className="step">
+                      {ratioMode === "calculate" ? "تناسب" : "پایه"}
+                    </span>
+                    <div>
+                      <h2>
+                        {activeRecipe.name}{" "}
+                        {ratioMode === "calculate"
+                          ? "— محاسبه مقادیر و هزینه"
+                          : "— تعریف نسبت و قیمت پایه"}
+                      </h2>
+                      <p>
+                        {ratioMode === "calculate"
+                          ? "مقدار دلخواه را وارد کنید؛ هزینه مواد و مقادیر بقیه اجزا به‌روز می‌شوند."
+                          : "مقادیر و قیمت‌های استاندارد این دستور را تنظیم کنید."}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="ratio-panel-actions">
+                    {ratioMode === "calculate" && (
+                      <button
+                        className="apply-batch-btn"
+                        onClick={() => setShowApplyModal(true)}
+                      >
+                        ✓ اعمال روی نوبت جاری تولید
+                      </button>
+                    )}
+                    {ratioMode === "edit-recipe" && (
+                      <>
+                        <button
+                          className="add-button"
+                          onClick={addRecipeBaseItem}
+                        >
+                          ＋ افزودن ماده
+                        </button>
+                        <button
+                          className="delete-current-product"
+                          onClick={deleteCurrentRecipe}
+                        >
+                          حذف این دستور
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="table-wrap">
+                  <table className="ratio-table">
+                    <thead>
+                      <tr>
+                        <th>نام ماده اولیه</th>
+                        <th>مقدار پایه</th>
+                        <th>واحد</th>
+                        <th>قیمت هر واحد/کیلو (اختیاری)</th>
+                        {ratioMode === "calculate" ? (
+                          <th className="highlight-th">مقدار جدید شما</th>
+                        ) : (
+                          <th>عملیات</th>
+                        )}
+                        <th>هزینه ردیف</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {calculatedRatioIngredients.map((item) => (
+                        <tr
+                          key={item.id}
+                          className={
+                            ratioAnchor.id === item.id
+                              ? "anchor-active-row"
+                              : ""
+                          }
+                        >
+                          <td>
+                            {ratioMode === "edit-recipe" ? (
+                              <input
+                                className="name-input"
+                                value={item.name}
+                                onChange={(e) =>
+                                  updateRecipeBaseItem(
+                                    item.id,
+                                    "name",
+                                    e.target.value,
+                                  )
+                                }
+                                placeholder="نام ماده"
+                              />
+                            ) : (
+                              <strong>{item.name || "—"}</strong>
+                            )}
+                          </td>
+
+                          <td>
+                            {ratioMode === "edit-recipe" ? (
+                              <input
+                                type="number"
+                                className="table-input"
+                                min="0"
+                                step="any"
+                                value={item.quantity}
+                                onChange={(e) =>
+                                  updateRecipeBaseItem(
+                                    item.id,
+                                    "quantity",
+                                    e.target.value,
+                                  )
+                                }
+                              />
+                            ) : (
+                              <span className="base-quantity-badge">
+                                {quantityFormat.format(number(item.quantity))}
+                              </span>
+                            )}
+                          </td>
+
+                          <td>
+                            {ratioMode === "edit-recipe" ? (
+                              <select
+                                value={item.unit}
+                                onChange={(e) =>
+                                  updateRecipeBaseItem(
+                                    item.id,
+                                    "unit",
+                                    e.target.value,
+                                  )
+                                }
+                              >
+                                <option>کیلوگرم</option>
+                                <option>گرم</option>
+                                <option>لیتر</option>
+                                <option>عدد</option>
+                              </select>
+                            ) : (
+                              item.unit
+                            )}
+                          </td>
+
+                          <td>
+                            {ratioMode === "edit-recipe" ? (
+                              <input
+                                type="number"
+                                className="table-input price-input"
+                                min="0"
+                                value={item.price || 0}
+                                onChange={(e) =>
+                                  updateRecipeBaseItem(
+                                    item.id,
+                                    "price",
+                                    e.target.value,
+                                  )
+                                }
+                              />
+                            ) : (
+                              <input
+                                type="number"
+                                className="table-input price-input"
+                                min="0"
+                                value={item.price || 0}
+                                onChange={(e) => {
+                                  // بروزرسانی موقت قیمت در حالت محاسبه
+                                  const newPrice = number(e.target.value);
+                                  setRecipes((prev) =>
+                                    prev.map((r) =>
+                                      r.id === selectedRecipeId
+                                        ? {
+                                            ...r,
+                                            ingredients: r.ingredients.map(
+                                              (ing) =>
+                                                ing.id === item.id
+                                                  ? { ...ing, price: newPrice }
+                                                  : ing,
+                                            ),
+                                          }
+                                        : r,
+                                    ),
+                                  );
+                                }}
+                              />
+                            )}
+                          </td>
+
+                          {ratioMode === "calculate" ? (
+                            <td>
+                              <div className="ratio-input-box">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  placeholder="مقدار جدید..."
+                                  value={
+                                    ratioAnchor.id === item.id
+                                      ? ratioAnchor.value
+                                      : item.calculatedQuantity || ""
+                                  }
+                                  onChange={(e) => {
+                                    setRatioAnchor({
+                                      id: item.id,
+                                      value: e.target.value,
+                                    });
+                                  }}
+                                />
+                                <span className="unit-label">{item.unit}</span>
+                              </div>
+                            </td>
+                          ) : (
+                            <td>
+                              <button
+                                className="icon-button"
+                                title="حذف ماده"
+                                onClick={() => removeRecipeBaseItem(item.id)}
+                              >
+                                ×
+                              </button>
+                            </td>
+                          )}
+
+                          <td className="row-cost">{money(item.rowCost)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {ratioMode === "calculate" && (
+                  <div className="ratio-footer-summary">
+                    <div className="ratio-multiplier-note">
+                      <span>ضریب تغییر فرمول:</span>
+                      <strong>
+                        {quantityFormat.format(Number(ratioFactor.toFixed(3)))}{" "}
+                        برابر
+                      </strong>
+                      <span className="sep-dot">·</span>
+                      <span>وزن کل مواد:</span>
+                      <strong>
+                        {quantityFormat.format(
+                          Number(ratioTotals.totalWeight.toFixed(3)),
+                        )}{" "}
+                        کیلوگرم
+                      </strong>
+                      <span className="sep-dot">·</span>
+                      <span>قیمت کل مواد:</span>
+                      <strong className="total-price-highlight">
+                        {money(ratioTotals.totalPrice)}
+                      </strong>
+                    </div>
+                    <button
+                      className="reset-button"
+                      onClick={() => setRatioAnchor({ id: null, value: "" })}
+                    >
+                      ↺ بازنشانی مقادیر به دستور پایه
+                    </button>
+                  </div>
+                )}
+              </section>
+            </div>
+          ) : (
+            <div className="empty-recipe-notice">
+              دستوری ثبت نشده است. از نوار بالا یک دستور جدید بسازید.
+            </div>
+          )}
         </div>
-        <aside className="summary-panel">
-          <div className="summary-head">
-            <span className="summary-icon">↗</span>
-            <div>
-              <p>خلاصه این نوبت</p>
-              <small>ارقام به تومان</small>
-            </div>
-          </div>
-          <button className="report-button" onClick={printReport}>
-            <span aria-hidden="true">▤</span> دریافت گزارش PDF
-          </button>
-          <div className="summary-lines">
-            <div>
-              <span>هزینه مواد اولیه</span>
-              <strong>{money(calc.materials)}</strong>
-            </div>
-            <div>
-              <span>سایر هزینه‌های واردشده</span>
-              <strong>{money(calc.extras)}</strong>
-            </div>
-            <div>
-              <span>پورسانت بازاریاب</span>
-              <strong>{money(calc.commission)}</strong>
-            </div>
-            <div className="summary-divider">
-              <span>کل هزینه‌های محاسبه‌شده</span>
-              <strong>{money(calc.total)}</strong>
-            </div>
-            <div>
-              <span>هزینه تمام‌شده هر بسته</span>
-              <strong>{money(calc.perPack)}</strong>
-            </div>
-            <div>
-              <span>درآمد فروش این نوبت</span>
-              <strong>{money(calc.revenue)}</strong>
-            </div>
-          </div>
-          <div className={`remaining ${calc.remaining < 0 ? "negative" : ""}`}>
-            <span>سود باقی‌مانده پس از هزینه‌های واردشده</span>
-            <strong>{money(calc.remaining)}</strong>
-            <small>
-              هزینه‌هایی که وارد نشده‌اند در این محاسبه لحاظ نمی‌شوند؛ این مبلغ
-              الزاماً سود خالص نیست.
-            </small>
-          </div>
-          <div className="batch-note">
-            <span>▤</span>
+      )}
+
+      {/* مدال انتخاب محصول مقصد جهت اعمال تناسب */}
+      {showApplyModal && (
+        <div className="modal-backdrop">
+          <div className="modal-card">
+            <h3>انتخاب محصول مقصد</h3>
             <p>
-              وزن کل تولید
-              <small>
-                {toman.format(number(data.packCount) * number(data.packWeight))}{" "}
-                گرم
-              </small>
+              انتخاب کنید مقادیر محاسبه‌شده‌ی این دستور روی کدام محصول اعمال
+              شود:
             </p>
+
+            <div className="modal-select-wrap">
+              <select
+                value={targetApplyProductKey}
+                onChange={(e) => setTargetApplyProductKey(e.target.value)}
+              >
+                {Object.entries(products).map(([id, item]) => (
+                  <option key={id} value={id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="modal-actions">
+              <button
+                className="apply-batch-btn"
+                onClick={confirmApplyToProduct}
+              >
+                تایید و اعمال روی این محصول
+              </button>
+              <button
+                className="reset-button"
+                onClick={() => setShowApplyModal(false)}
+              >
+                لغو
+              </button>
+            </div>
           </div>
-        </aside>
-      </div>
+        </div>
+      )}
+
       <footer>
         همه مبالغ به تومان هستند <span>·</span> اطلاعات این دستگاه به‌صورت
         خودکار ذخیره می‌شود.
@@ -856,4 +1618,5 @@ function App() {
     </main>
   );
 }
+
 export default App;
