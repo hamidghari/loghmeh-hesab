@@ -883,6 +883,32 @@ input[type="number"] {
   }
 }
 
+@media (min-width: 681px) and (max-width: 1080px) {
+  .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .brand {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  .module-tabs {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+  }
+
+  .top-actions {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+}
+
 @media (max-width: 920px) {
   .workspace {
     grid-template-columns: minmax(0, 1fr);
@@ -1428,6 +1454,20 @@ input[type="number"] {
   align-items: center;
 }
 
+.ratio-product-title {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  color: #205b3e;
+  background: #edf5ef;
+  font-weight: 800;
+}
+
+.ratio-mode-label {
+  display: inline-flex;
+  margin-top: 7px;
+}
+
 .apply-batch-btn {
   background: #256849;
   color: #fff;
@@ -1469,6 +1509,14 @@ input[type="number"] {
   font-weight: 700;
   color: #1e5a3e;
   font-size: 13px;
+}
+
+.rounded-quantity-suggestion {
+  display: block;
+  margin-top: 5px;
+  color: #8a6420;
+  font-size: 10px;
+  white-space: nowrap;
 }
 
 .unit-label {
@@ -1536,6 +1584,14 @@ input[type="number"] {
   }
   .ratio-actions-top button {
     flex: 1;
+  }
+  .ratio-panel-actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ratio-panel-actions > button {
+    width: 100%;
   }
 }
 /* استایل‌های تکمیلی برای مدال و جزئیات ماشین‌حساب */

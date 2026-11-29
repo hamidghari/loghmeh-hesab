@@ -26,7 +26,7 @@ const defaultProducts = {
     sellPrice: 0,
   },
   "german-sausage": {
-    name: "سوسیس آلمانی",
+    name: "سوسیس بلغاری",
     icon: "آ",
     ingredients: [emptyIngredient()],
     packCount: 0,
@@ -542,17 +542,39 @@ function App() {
         r.id === selectedRecipeId
           ? {
               ...r,
-              ingredients: r.ingredients.map((ing) =>
-                ing.id === ingId
-                  ? {
-                      ...ing,
-                      [field]:
-                        field === "quantity" || field === "price"
-                          ? number(val)
-                          : val,
-                    }
-                  : ing,
-              ),
+              ingredients: r.ingredients.map((ing) => {
+                if (ing.id !== ingId) return ing;
+
+                const isEgg = (field === "name" ? val : ing.name).includes(
+                  "تخم",
+                );
+                const nextUnit = field === "unit" ? val : ing.unit;
+                if (
+                  field === "quantity" &&
+                  isEgg &&
+                  nextUnit === "عدد" &&
+                  val !== "" &&
+                  !Number.isInteger(Number(val))
+                ) {
+                  return ing;
+                }
+
+                const updated = {
+                  ...ing,
+                  [field]:
+                    field === "quantity" || field === "price"
+                      ? number(val)
+                      : val,
+                };
+                if (
+                  isEgg &&
+                  nextUnit === "عدد" &&
+                  (field === "unit" || field === "name")
+                ) {
+                  updated.quantity = Math.ceil(number(ing.quantity));
+                }
+                return updated;
+              }),
             }
           : r,
       ),
@@ -1308,21 +1330,25 @@ function App() {
               <section className="panel">
                 <div className="section-heading">
                   <div>
-                    <span className="step">
-                      {ratioMode === "calculate" ? "تناسب" : "پایه"}
-                    </span>
-                    <div>
+                    <div className="ratio-title-copy">
                       <h2>
-                        {activeRecipe.name}{" "}
+                        <span className="ratio-product-title">
+                          {activeRecipe.name}
+                        </span>{" "}
                         {ratioMode === "calculate"
-                          ? "— محاسبه مقادیر و هزینه"
-                          : "— تعریف نسبت و قیمت پایه"}
+                          ? "— محاسبه مقادیر جدید و هزینه"
+                          : "— تعریف نسبت پایه و قیمت"}
                       </h2>
                       <p>
                         {ratioMode === "calculate"
                           ? "مقدار دلخواه را وارد کنید؛ هزینه مواد و مقادیر بقیه اجزا به‌روز می‌شوند."
                           : "مقادیر و قیمت‌های استاندارد این دستور را تنظیم کنید."}
                       </p>
+                      {/* <span className="step ratio-mode-label">
+                        {ratioMode === "calculate"
+                          ? "محاسبه تناسب"
+                          : "دستور پایه"}
+                      </span> */}
                     </div>
                   </div>
 
@@ -1359,14 +1385,19 @@ function App() {
                     <thead>
                       <tr>
                         <th>نام ماده اولیه</th>
-                        <th>مقدار پایه</th>
-                        <th>واحد</th>
-                        <th>قیمت هر واحد/کیلو (اختیاری)</th>
                         {ratioMode === "calculate" ? (
-                          <th className="highlight-th">مقدار جدید شما</th>
+                          <>
+                            <th className="highlight-th">مقدار جدید شما</th>
+                            <th>مقدار پایه</th>
+                          </>
                         ) : (
-                          <th>عملیات</th>
+                          <>
+                            <th>مقدار پایه</th>
+                            <th>واحد</th>
+                          </>
                         )}
+                        <th>قیمت هر واحد/کیلو (اختیاری)</th>
+                        {ratioMode === "edit-recipe" && <th>عملیات</th>}
                         <th>هزینه ردیف</th>
                       </tr>
                     </thead>
@@ -1399,13 +1430,57 @@ function App() {
                             )}
                           </td>
 
+                          {ratioMode === "calculate" && (
+                            <td>
+                              <div className="ratio-input-box">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  placeholder="مقدار جدید..."
+                                  value={
+                                    ratioAnchor.id === item.id
+                                      ? ratioAnchor.value
+                                      : item.calculatedQuantity || ""
+                                  }
+                                  onChange={(e) =>
+                                    setRatioAnchor({
+                                      id: item.id,
+                                      value: e.target.value,
+                                    })
+                                  }
+                                />
+                                <span className="unit-label">{item.unit}</span>
+                              </div>
+                              {ratioAnchor.id != null &&
+                                ratioAnchor.id !== item.id &&
+                                item.unit === "عدد" &&
+                                item.name.includes("تخم") &&
+                                Math.ceil(item.calculatedQuantity) >
+                                  item.calculatedQuantity && (
+                                  <small className="rounded-quantity-suggestion">
+                                    تعداد پیشنهادی:{" "}
+                                    {quantityFormat.format(
+                                      Math.ceil(item.calculatedQuantity),
+                                    )}{" "}
+                                    عدد
+                                  </small>
+                                )}
+                            </td>
+                          )}
+
                           <td>
                             {ratioMode === "edit-recipe" ? (
                               <input
                                 type="number"
                                 className="table-input"
                                 min="0"
-                                step="any"
+                                step={
+                                  item.unit === "عدد" &&
+                                  item.name.includes("تخم")
+                                    ? 1
+                                    : "any"
+                                }
                                 value={item.quantity}
                                 onChange={(e) =>
                                   updateRecipeBaseItem(
@@ -1417,13 +1492,14 @@ function App() {
                               />
                             ) : (
                               <span className="base-quantity-badge">
-                                {quantityFormat.format(number(item.quantity))}
+                                {quantityFormat.format(number(item.quantity))}{" "}
+                                {item.unit}
                               </span>
                             )}
                           </td>
 
-                          <td>
-                            {ratioMode === "edit-recipe" ? (
+                          {ratioMode === "edit-recipe" && (
+                            <td>
                               <select
                                 value={item.unit}
                                 onChange={(e) =>
@@ -1439,10 +1515,8 @@ function App() {
                                 <option>لیتر</option>
                                 <option>عدد</option>
                               </select>
-                            ) : (
-                              item.unit
-                            )}
-                          </td>
+                            </td>
+                          )}
 
                           <td>
                             {ratioMode === "edit-recipe" ? (
@@ -1488,30 +1562,7 @@ function App() {
                             )}
                           </td>
 
-                          {ratioMode === "calculate" ? (
-                            <td>
-                              <div className="ratio-input-box">
-                                <input
-                                  type="number"
-                                  min="0"
-                                  step="any"
-                                  placeholder="مقدار جدید..."
-                                  value={
-                                    ratioAnchor.id === item.id
-                                      ? ratioAnchor.value
-                                      : item.calculatedQuantity || ""
-                                  }
-                                  onChange={(e) => {
-                                    setRatioAnchor({
-                                      id: item.id,
-                                      value: e.target.value,
-                                    });
-                                  }}
-                                />
-                                <span className="unit-label">{item.unit}</span>
-                              </div>
-                            </td>
-                          ) : (
+                          {ratioMode === "edit-recipe" && (
                             <td>
                               <button
                                 className="icon-button"
