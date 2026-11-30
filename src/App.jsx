@@ -381,6 +381,17 @@ function App() {
         ).rowCost,
       0,
     );
+    const materialWeightKg = data.ingredients.reduce(
+      (sum, row) =>
+        sum +
+        calculateIngredientWeightAndCost(
+          row.quantity,
+          row.unit,
+          row.price,
+          row.name,
+        ).weightInKg,
+      0,
+    );
     const extras = data.extras.reduce(
       (sum, row) => sum + number(row.amount),
       0,
@@ -392,6 +403,7 @@ function App() {
     const perPack = number(data.packCount) ? total / number(data.packCount) : 0;
     return {
       materials,
+      materialWeightKg,
       extras,
       revenue,
       commission,
@@ -514,9 +526,9 @@ function App() {
     );
     return Boolean(
       pricedIngredients?.length &&
-        pricedIngredients.every(
-          (item) => item.priceEntered || number(item.price) > 0,
-        ),
+      pricedIngredients.every(
+        (item) => item.priceEntered || number(item.price) > 0,
+      ),
     );
   }, [activeRecipe]);
 
@@ -792,6 +804,7 @@ function App() {
             <table>
               <thead>
                 <tr>
+                  <th>ردیف</th>
                   <th>نام ماده</th>
                   <th>مقدار</th>
                   <th>واحد</th>
@@ -801,8 +814,9 @@ function App() {
               </thead>
               <tbody>
                 {data.ingredients.length ? (
-                  data.ingredients.map((row) => (
+                  data.ingredients.map((row, index) => (
                     <tr key={row.id}>
+                      <td>{toman.format(index + 1)}</td>
                       <td>{row.name || "—"}</td>
                       <td>{quantityFormat.format(number(row.quantity))}</td>
                       <td>{row.unit}</td>
@@ -821,7 +835,7 @@ function App() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="5">مادهٔ اولیه‌ای ثبت نشده است.</td>
+                    <td colSpan="6">مادهٔ اولیه‌ای ثبت نشده است.</td>
                   </tr>
                 )}
               </tbody>
@@ -1162,6 +1176,12 @@ function App() {
                 <div className="materials-total">
                   <span>جمع هزینه مواد اولیه</span>
                   <strong>{money(calc.materials)}</strong>
+                </div>
+                <div className="materials-total materials-weight">
+                  <span>وزن کل مواد اولیه</span>
+                  <strong>
+                    {quantityFormat.format(calc.materialWeightKg * 1000)} گرم
+                  </strong>
                 </div>
               </section>
 
@@ -1728,7 +1748,9 @@ function App() {
                       <div className="ratio-multiplier-note">
                         <span>ضریب تغییر فرمول:</span>
                         <strong>
-                          {quantityFormat.format(Number(ratioFactor.toFixed(3)))}{" "}
+                          {quantityFormat.format(
+                            Number(ratioFactor.toFixed(3)),
+                          )}{" "}
                           برابر
                         </strong>
                       </div>
