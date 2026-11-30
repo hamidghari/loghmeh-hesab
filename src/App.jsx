@@ -61,8 +61,10 @@ const defaultProducts = {
   },
 };
 
-const customProductsKey = "loghmeh-hesab-custom-products-v1";
-const recipesStorageKey = "loghmeh-hesab-saved-recipes-v1";
+const customProductsKey = "porsichand-custom-products-v1";
+const recipesStorageKey = "porsichand-saved-recipes-v1";
+
+const productStorageKey = (id) => `porsichand-state-v1-${id}`;
 
 const defaultRecipes = [
   {
@@ -225,13 +227,11 @@ function App() {
     return products[id] ? id : "kabab-meat";
   });
   const product = products[activeProduct];
-  const storageKey = `loghmeh-hesab-state-v1-${activeProduct}`;
+  const storageKey = productStorageKey(activeProduct);
 
   const [data, setData] = useState(() => {
     try {
-      const saved = localStorage.getItem(
-        `loghmeh-hesab-state-v1-${activeProduct}`,
-      );
+      const saved = localStorage.getItem(productStorageKey(activeProduct));
       return restoreData(products[activeProduct], saved);
     } catch {
       return makeInitial(products[activeProduct]);
@@ -285,13 +285,7 @@ function App() {
       setActiveProduct(nextProduct);
       try {
         const savedData =
-          localStorage.getItem(`loghmeh-hesab-state-v1-${nextProduct}`) ||
-          (nextProduct === "kabab-meat"
-            ? localStorage.getItem("loghmeh-hesab-state-v1-loghmeh")
-            : null) ||
-          (nextProduct.startsWith("kalbas-")
-            ? localStorage.getItem("loghmeh-hesab-state-v1-kalbas")
-            : null);
+          localStorage.getItem(productStorageKey(nextProduct));
         setData(restoreData(products[nextProduct], savedData));
       } catch {
         setData(makeInitial(products[nextProduct]));
@@ -306,13 +300,7 @@ function App() {
     setActiveProduct(id);
     try {
       const savedData =
-        localStorage.getItem(`loghmeh-hesab-state-v1-${id}`) ||
-        (id === "kabab-meat"
-          ? localStorage.getItem("loghmeh-hesab-state-v1-loghmeh")
-          : null) ||
-        (id.startsWith("kalbas-")
-          ? localStorage.getItem("loghmeh-hesab-state-v1-kalbas")
-          : null);
+        localStorage.getItem(productStorageKey(id));
       setData(restoreData(products[id], savedData));
     } catch {
       setData(makeInitial(products[id]));
@@ -356,7 +344,7 @@ function App() {
       return next;
     });
     try {
-      localStorage.removeItem(`loghmeh-hesab-state-v1-${id}`);
+      localStorage.removeItem(productStorageKey(id));
     } catch {}
     if (activeProduct === id) switchProduct("kabab-meat");
   };
@@ -735,9 +723,7 @@ function App() {
     const newIngredients = calculatedRatioIngredients.map((item) => {
       // پیدا کردن اطلاعات قبلی در محصول هدف جهت حفظ قیمت اگر موجود بود
       const savedStateData = JSON.parse(
-        localStorage.getItem(
-          `loghmeh-hesab-state-v1-${targetApplyProductKey}`,
-        ) || "{}",
+        localStorage.getItem(productStorageKey(targetApplyProductKey)) || "{}",
       );
       const existingList =
         savedStateData.ingredients || targetProductObj.ingredients || [];
@@ -753,7 +739,7 @@ function App() {
     });
 
     // به‌روزرسانی لوکال استوریج و state مربوط به محصول هدف
-    const targetStorageKey = `loghmeh-hesab-state-v1-${targetApplyProductKey}`;
+    const targetStorageKey = productStorageKey(targetApplyProductKey);
     const targetCurrentData = restoreData(
       targetProductObj,
       localStorage.getItem(targetStorageKey),
@@ -782,7 +768,7 @@ function App() {
       <section className="print-report" aria-label="گزارش تولید">
         <header className="report-header">
           <div>
-            <p>گزارش بهای تمام‌شده</p>
+            <p>پرسی چند · گزارش بهای تمام‌شده</p>
             <h1>{product.name}</h1>
           </div>
           <div className="report-meta">
@@ -930,7 +916,7 @@ function App() {
 
       {/* هدر بالایی */}
       <header className="topbar">
-        <a className="brand" href="#top" aria-label="لقمه‌حساب، خانه">
+        <a className="brand" href="#top" aria-label="پرسی چند، خانه">
           <span className="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24" focusable="false">
               <path d="M10 6.5a2 2 0 0 1 4 0v1" />
@@ -939,7 +925,7 @@ function App() {
             </svg>
           </span>
           <span>
-            لقمه‌حساب<small>حساب‌وکتابِ تولید</small>
+            پرسی چند<small>حساب‌وکتابِ تولید</small>
           </span>
         </a>
 
