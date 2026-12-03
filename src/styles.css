@@ -279,7 +279,7 @@ button {
 table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 600px; /* این خط باعث می‌شود جدول زیر ۵۸۰ پیکسل از هم نپاشد، بلکه اسکرول افقی بخورد */
+  min-width: 600px;
   text-align: right;
 }
 
@@ -355,6 +355,14 @@ td select:focus,
 .icon-button:hover {
   background: #fff0ed;
   color: #ad4938;
+}
+
+.ingredient-inline-remove {
+  display: none;
+}
+
+.ratio-inline-remove {
+  display: none;
 }
 
 .materials-total {
@@ -1114,10 +1122,484 @@ input[type="number"] {
   .table-wrap {
     min-width: 0;
     max-width: 100%;
+    overflow: visible;
+  }
+
+  .table-wrap table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .table-wrap thead {
+    display: none;
+  }
+
+  .table-wrap tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .table-wrap tbody tr {
+    display: block;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 2px 6px rgba(28, 52, 36, 0.035);
+  }
+
+  .ingredients-panel .table-wrap tbody tr {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "ingredient-name ingredient-name ingredient-name ingredient-name ingredient-name ingredient-name"
+      "ingredient-quantity ingredient-quantity ingredient-quantity ingredient-unit ingredient-unit ingredient-unit"
+      "ingredient-price ingredient-price ingredient-price ingredient-cost ingredient-cost ingredient-cost";
+    gap: 2px 7px;
+  }
+
+  .ratio-table-editing tbody tr {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "name name name name name name"
+      "quantity quantity quantity unit unit unit"
+      "price price price cost cost cost";
+    gap: 2px 7px;
+  }
+
+  .ratio-table-editing tbody td {
+    min-width: 0;
+    padding: 5px 0;
+    border-bottom: 0;
+  }
+
+  .ratio-table-editing .ratio-index-cell {
+    display: none;
+  }
+
+  .ratio-table-editing .ratio-ingredient-name-cell {
+    grid-area: name;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    padding: 2px 0 5px;
+  }
+
+  .ratio-table-editing .ratio-ingredient-name-cell::before {
+    content: "ماده " attr(data-row-number);
+    flex: 0 0 auto;
+    color: #34443a;
+    font-size: 11px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  .ratio-ingredient-name-control {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    min-width: 0;
+    height: 34px;
+    overflow: hidden;
+    border: 1px solid #e0e7e1;
+    border-radius: 6px;
+    background: #fff;
+  }
+
+  .ratio-ingredient-name-control .name-input {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .ratio-inline-remove {
+    display: grid;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 100%;
+    place-items: center;
+    border: 0;
+    border-right: 1px solid #edf0ed;
+    background: transparent;
+    color: #a34c40;
+    font-size: 19px;
+    line-height: 1;
+  }
+
+  .ratio-table-editing .ratio-base-quantity-cell {
+    grid-area: quantity;
+  }
+  .ratio-table-editing .ratio-unit-cell {
+    grid-area: unit;
+  }
+  .ratio-table-editing .ratio-unit-price-cell {
+    grid-area: price;
+  }
+  .ratio-table-editing .ratio-row-cost-cell {
+    grid-area: cost;
+  }
+  .ratio-table-editing .ratio-desktop-remove {
+    display: none !important;
+  }
+
+  .ratio-table-editing .ratio-base-quantity-cell,
+  .ratio-table-editing .ratio-unit-cell,
+  .ratio-table-editing .ratio-unit-price-cell {
+    grid-template-columns: minmax(42px, 0.45fr) minmax(0, 1.55fr);
+    gap: 4px;
+  }
+
+  .ratio-table-editing .ratio-row-cost-cell::before {
+    content: none;
+  }
+  .ratio-table-editing .ratio-row-cost-cell > .ratio-cost-control {
+    grid-column: 1 / -1;
+  }
+  .ratio-table-editing .ratio-cost-control {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    direction: rtl;
+  }
+  .ratio-table-editing .ratio-cost-label {
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 500;
+    direction: rtl;
+    text-align: right;
+    min-width: 48px;
+  }
+
+  .ratio-table-editing .ratio-cost-value {
+    display: flex;
+    flex: 0 1 78%;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    min-width: 0;
+    min-height: 32px;
+    padding: 4px 7px;
+    border: 1px solid #e0e7e1;
+    border-radius: 5px;
+    background: #fff;
+    text-align: right;
+    font-size: 10px;
+    overflow-wrap: anywhere;
+  }
+
+  .table-wrap .ratio-table-editing tbody tr > td {
+    border-bottom: 0;
+  }
+
+  .ingredients-panel .ingredient-index-cell {
+    display: none;
+  }
+
+  .ingredients-panel .ingredient-name-cell {
+    grid-area: ingredient-name;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    padding: 2px 0 5px;
+    border-bottom: 0;
+  }
+
+  .ingredients-panel .ingredient-name-cell::before {
+    content: "ماده " attr(data-row-number);
+    flex: 0 0 auto;
+    color: #34443a;
+    font-size: 11px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  .ingredients-panel .ingredient-name-control {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    border: 1px solid #e0e7e1;
+    border-radius: 6px;
+    background: #fff;
+    overflow: hidden;
+  }
+
+  .ingredients-panel .ingredient-name-control .name-input {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-weight: 700;
+  }
+
+  .ingredients-panel .ingredient-inline-remove {
+    display: grid;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 100%;
+    place-items: center;
+    border: 0;
+    border-right: 1px solid #edf0ed;
+    background: transparent;
+    color: #a34c40;
+    font-size: 19px;
+    line-height: 1;
+  }
+
+  .ingredients-panel .ingredient-index-cell,
+  .ingredients-panel .ingredient-remove-cell {
+    display: none;
+  }
+
+  .ingredients-panel .ingredient-quantity-cell {
+    grid-area: ingredient-quantity;
+  }
+
+  .ingredients-panel .ingredient-unit-cell {
+    grid-area: ingredient-unit;
+  }
+
+  .ingredients-panel .ingredient-price-cell {
+    grid-area: ingredient-price;
+  }
+
+  .ingredients-panel .ingredient-cost-cell {
+    grid-area: ingredient-cost;
+  }
+
+  .ingredients-panel .ingredient-quantity-cell,
+  .ingredients-panel .ingredient-unit-cell,
+  .ingredients-panel .ingredient-price-cell,
+  .ingredients-panel .ingredient-cost-cell {
+    grid-template-columns: minmax(42px, 0.55fr) minmax(0, 1.45fr);
+    gap: 2px;
+    padding: 5px 0;
+    border-bottom: 0;
+  }
+
+  .ingredients-panel .ingredient-quantity-cell input,
+  .ingredients-panel .ingredient-unit-cell select,
+  .ingredients-panel .ingredient-price-cell input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .ingredients-panel .ingredient-quantity-cell::before,
+  .ingredients-panel .ingredient-unit-cell::before,
+  .ingredients-panel .ingredient-price-cell::before,
+  .ingredients-panel .ingredient-cost-cell::before {
+    font-size: 9px;
+    line-height: 1.4;
+  }
+
+  .ingredients-panel .table-wrap tbody td.ingredient-cost-cell {
+    text-align: right;
+    white-space: normal;
+  }
+
+  .ingredients-panel .ingredient-cost-value {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    min-width: 0;
+    min-height: 32px;
+    padding: 4px 7px;
+    border: 1px solid #e0e7e1;
+    border-radius: 5px;
+    background: #fff;
+    text-align: right;
+    font-size: 10px;
+    overflow-wrap: anywhere;
+  }
+
+  .table-wrap tbody td {
+    display: grid;
+    grid-template-columns: minmax(86px, 0.7fr) minmax(0, 1.3fr);
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 7px 0;
+    border-bottom: 1px solid #f0f1ee;
+    font-size: 11px;
+    text-align: right;
+  }
+
+  .table-wrap tbody td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 500;
+  }
+
+  .table-wrap tbody td.ratio-calculation-name-cell::before {
+    content: none;
+  }
+
+  .ratio-calculation-name-cell > strong {
+    font-weight: 700;
+  }
+
+  .ratio-table-calculating tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+    grid-template-areas:
+      "ingredient-name new-quantity"
+      "base-quantity base-quantity"
+      "price price"
+      "cost cost";
+    gap: 2px 8px;
+  }
+
+  .ratio-table-calculating .ratio-calculation-name-cell,
+  .ratio-table-calculating .ratio-new-quantity-cell {
+    padding-bottom: 4px;
+  }
+
+  .ratio-table-calculating .ratio-calc-base-cell {
+    padding-block: 1px;
+  }
+
+  .ratio-table-calculating .ratio-calc-price-cell {
+    padding-top: 4px;
+  }
+
+  .ratio-table-calculating .ratio-calculation-name-cell {
+    grid-area: ingredient-name;
+    grid-template-columns: minmax(0, 1fr);
+    border-bottom: 0;
+  }
+
+  .ratio-table-calculating .ratio-new-quantity-cell {
+    grid-area: new-quantity;
+    grid-template-columns: minmax(0, 1fr);
+    border-bottom: 0;
+  }
+
+  .ratio-table-calculating .ratio-new-quantity-cell::before {
+    content: none;
+  }
+
+  .ratio-table-calculating .ratio-calc-base-cell {
+    grid-area: base-quantity;
+    border-bottom: 0;
+  }
+
+  .ratio-table-calculating .base-quantity-badge {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 32px;
+  }
+
+  .ratio-table-calculating .ratio-calc-price-cell {
+    grid-area: price;
+  }
+
+  .ratio-table-calculating .ratio-calc-cost-cell {
+    grid-area: cost;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    text-align: left;
+    border-bottom: 0;
+  }
+
+  .ratio-table-calculating .ratio-calc-cost-cell::before {
+    text-align: right;
+  }
+
+  .table-wrap tbody td[data-label="نام ماده"] {
+    grid-template-columns: 1fr;
+  }
+
+  .table-wrap tbody td.table-action-cell {
+    display: flex;
+    justify-content: flex-end;
+    padding: 3px 0 0;
+    border-bottom: 0;
+  }
+
+  .table-wrap tbody td.table-action-cell::before {
+    content: none;
+  }
+
+  .ingredients-panel .table-wrap tbody td.ingredient-remove-cell {
+    display: none;
+  }
+
+  .table-wrap td input,
+  .table-wrap td select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .table-wrap .ratio-input-box {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .table-wrap .row-cost {
+    white-space: normal;
+    text-align: left;
+  }
+
+  .workflow-guide {
+    padding: 11px;
+  }
+
+  .workflow-guide.workflow-guide ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .workflow-guide li {
+    flex: 1 1 100px;
+    min-width: 100px;
+  }
+
+  .workflow-guide button {
+    min-width: 100px;
+    min-height: 40px;
+    padding: 7px 10px;
+    font-size: 11px;
+    white-space: normal;
+  }
+
+  .workflow-guide button > span:last-child {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 }
 
 @media (max-width: 400px) {
+  .workflow-guide li {
+    flex: 0 1 calc(50% - 4px);
+    max-width: calc(50% - 4px);
+    min-width: 100px;
+  }
+
+  .workflow-guide li:last-child {
+    margin-inline: auto;
+  }
+
   .save-state {
     display: none;
   }
@@ -1151,6 +1633,17 @@ input[type="number"] {
 
   .summary-panel {
     padding: 13px;
+  }
+}
+
+@media (max-width: 260px) {
+  .workflow-guide li {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .workflow-guide li:last-child {
+    margin-inline: 0;
   }
 }
 
@@ -1419,6 +1912,66 @@ input[type="number"] {
   box-shadow: 0 2px 6px rgba(37, 104, 73, 0.2);
 }
 
+.workflow-guide {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+.workflow-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 9px;
+  font-size: 11px;
+}
+.workflow-heading span {
+  color: var(--muted);
+  font-size: 10px;
+}
+.workflow-guide ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.workflow-guide button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 9px;
+  border: 1px solid #e8ebe4;
+  border-radius: 7px;
+  background: #fafbf9;
+  color: #48534b;
+  text-align: right;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.workflow-guide button:hover,
+.workflow-guide button.current {
+  border-color: #9cbea8;
+  background: #eff7f1;
+  color: #205b3e;
+}
+.workflow-number {
+  display: grid;
+  flex: 0 0 23px;
+  width: 23px;
+  height: 23px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e8eee9;
+  color: #256849;
+  font-size: 9px;
+  font-weight: 700;
+}
+
 .product-nav-container {
   margin-top: 14px;
 }
@@ -1430,6 +1983,9 @@ input[type="number"] {
 }
 
 .tab-btn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   border: 1px solid #d5ded7;
   background: #fff;
   color: #4f5a52;
@@ -1437,6 +1993,20 @@ input[type="number"] {
   border-radius: 7px;
   font-size: 12px;
   font-weight: 600;
+}
+
+.calculator-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.calculator-button {
+  gap: 3px;
 }
 
 .tab-btn-pill.active {
@@ -1458,38 +2028,50 @@ input[type="number"] {
   margin-bottom: 18px;
 }
 
+.recipe-bar-title {
+  flex: 0 0 100%;
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  color: #35433a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .recipe-tabs {
   display: flex;
+  align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  min-width: 240px;
 }
 
-.recipe-chip {
-  border: 1px solid #dce2db;
-  background: #f8faf8;
-  color: #4b544d;
-  padding: 7px 14px;
-  border-radius: 20px;
+.recipe-selector-label {
+  color: #68736b;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.recipe-selector {
+  min-width: 220px;
+  max-width: min(420px, 50vw);
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid #d5ded7;
+  border-radius: 7px;
+  background: #fff;
+  color: #35433a;
+  font: inherit;
   font-size: 12px;
-  font-weight: 600;
-  transition: all 0.15s ease;
-}
-
-.recipe-chip:hover {
-  border-color: #92bfa7;
-}
-
-.recipe-chip.active {
-  background: #eaf3ed;
-  border-color: #256849;
-  color: #256849;
-  font-weight: 700;
 }
 
 .new-recipe-form {
   display: flex;
   gap: 6px;
   align-items: center;
+}
+
+.new-recipe-toggle,
+.cancel-new-recipe {
+  display: none;
 }
 
 .new-recipe-form input {
@@ -1505,6 +2087,29 @@ input[type="number"] {
   display: flex;
   gap: 8px;
   align-items: center;
+}
+
+.ratio-section-heading > .ratio-title-copy {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ratio-section-heading > .ratio-panel-actions {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.recipe-edit-actions > button {
+  box-sizing: border-box;
+  min-width: 140px;
+  max-width: 180px;
+  height: 36px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
 }
 
 .ratio-product-title {
@@ -1615,6 +2220,12 @@ input[type="number"] {
   color: var(--muted);
 }
 
+@media (max-width: 767px) {
+  .batch-tag {
+    display: none;
+  }
+}
+
 @media (max-width: 768px) {
   .module-tabs {
     order: 3;
@@ -1625,11 +2236,56 @@ input[type="number"] {
     flex-direction: column;
     align-items: stretch;
   }
-  .new-recipe-form {
-    flex-direction: column;
-  }
-  .new-recipe-form input {
+  .recipe-tabs {
+    min-width: 0;
     width: 100%;
+  }
+  .recipe-selector {
+    min-width: 0;
+    max-width: none;
+    flex: 1;
+    width: 100%;
+  }
+  .new-recipe-form {
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+  .new-recipe-form.is-open {
+    display: flex;
+  }
+  .new-recipe-toggle {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
+    justify-content: center;
+    width: 100%;
+    min-height: 36px;
+    padding: 6px 10px;
+    border: 1px dashed #a8c7b1;
+    border-radius: 6px;
+    background: #fff;
+    color: var(--green);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .new-recipe-toggle.is-hidden {
+    display: none;
+  }
+  .new-recipe-form input,
+  .new-recipe-form select {
+    width: 100%;
+  }
+  .new-recipe-form button {
+    width: 100%;
+  }
+  .new-recipe-form .cancel-new-recipe {
+    display: block;
+    border: 0;
+    background: transparent;
+    color: #68736b;
+    font-size: 11px;
   }
   .ratio-actions-top {
     width: 100%;
@@ -1645,6 +2301,39 @@ input[type="number"] {
   }
   .ratio-panel-actions > button {
     width: 100%;
+  }
+  .ratio-section-heading {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .ratio-section-heading > .ratio-title-copy {
+    flex: 1 1 0;
+    width: auto;
+  }
+  .ratio-section-heading > .ratio-panel-actions {
+    flex: 0 0 auto;
+    width: auto;
+  }
+  .ratio-section-heading > .ratio-panel-actions > button {
+    width: auto;
+  }
+  .ratio-section-heading
+    > .ratio-panel-actions:not(.recipe-edit-actions)
+    > button {
+    max-width: min(180px, 42vw);
+    white-space: normal;
+    line-height: 1.4;
+  }
+  .recipe-edit-actions {
+    align-items: flex-start;
+    direction: ltr;
+  }
+  .recipe-edit-actions > button {
+    width: auto;
+    max-width: 180px;
+    margin: 0;
+    align-self: flex-start;
+    direction: rtl;
   }
 }
 /* استایل‌های تکمیلی برای مدال و جزئیات ماشین‌حساب */
