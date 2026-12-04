@@ -32,6 +32,7 @@ export default function RatioCalculatorView(props) {
     baseRatioTotals,
     setRecipes,
     removeRecipeBaseItem,
+    updateRecipeYield,
   } = props;
   return (
         <div className="ratio-calculator-module">
@@ -75,6 +76,8 @@ export default function RatioCalculatorView(props) {
                   baseRatioTotals={baseRatioTotals}
                   ratioFactor={ratioFactor}
                   setRatioAnchor={setRatioAnchor}
+                  activeRecipe={activeRecipe}
+                  updateRecipeYield={updateRecipeYield}
                 />
               </section>
             </div>

@@ -76,7 +76,8 @@ function App() {
     addRecipeBaseItem,
     removeRecipeBaseItem,
     createNewRecipe,
-    deleteCurrentRecipe
+    deleteCurrentRecipe,
+    updateRecipeYield,
   } = useRecipeCalculator(storageReady);
 
   // مدال تأیید اعمال روی نوبت جاری
@@ -263,7 +264,8 @@ function App() {
       0,
     );
     const extras = data.extras.reduce(
-      (sum, row) => sum + number(row.amount),
+      (sum, row) =>
+        sum + number(row.amount) * (row.perPack ? number(data.packCount) : 1),
       0,
     );
     const revenue = number(data.packCount) * number(data.sellPrice);
@@ -483,6 +485,7 @@ function App() {
     baseRatioTotals,
     setRecipes,
     removeRecipeBaseItem,
+    updateRecipeYield,
   };
 
   return (

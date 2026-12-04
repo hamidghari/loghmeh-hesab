@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  defaultRecipesSeededKey,
   defaultRecipes,
   recipesStorageKey,
 } from "../domain/productionData.js";
@@ -25,13 +26,39 @@ export default function useRecipeCalculator(storageReady) {
     if (!storageReady) return undefined;
 
     let active = true;
-    getLocalRecord(recipesStorageKey)
-      .then((savedRecipes) => {
+    Promise.all([
+      getLocalRecord(recipesStorageKey),
+      getLocalRecord(defaultRecipesSeededKey),
+    ])
+      .then(async ([savedRecipes, defaultsSeeded]) => {
         if (!active) return;
-        const nextRecipes = Array.isArray(savedRecipes)
-          ? savedRecipes
-          : defaultRecipes;
-        setRecipes(nextRecipes.map(({ category, ...recipe }) => recipe));
+        const savedList = Array.isArray(savedRecipes) ? savedRecipes : [];
+        let nextRecipes;
+        if (defaultsSeeded) {
+          nextRecipes = Array.isArray(savedRecipes) ? savedList : defaultRecipes;
+        } else {
+          const recipesById = new Map(
+            defaultRecipes.map((recipe) => [recipe.id, recipe]),
+          );
+          savedList.forEach((recipe) => {
+            recipesById.set(recipe.id, {
+              ...recipesById.get(recipe.id),
+              ...recipe,
+            });
+          });
+          nextRecipes = Array.from(recipesById.values());
+          await setLocalRecord(defaultRecipesSeededKey, true);
+        }
+        const defaultRecipesById = new Map(
+          defaultRecipes.map((recipe) => [recipe.id, recipe]),
+        );
+        setRecipes(nextRecipes.map(({ category, ...recipe }) => ({
+          ...defaultRecipesById.get(recipe.id),
+          ...recipe,
+          baseCount:
+            recipe.baseCount ?? defaultRecipesById.get(recipe.id)?.baseCount ?? 1,
+          baseUnit: recipe.baseUnit ?? defaultRecipesById.get(recipe.id)?.baseUnit ?? "کیلو",
+        })));
         setSelectedRecipeId(nextRecipes[0]?.id || null);
         setRecipesLoaded(true);
       })
@@ -89,6 +116,11 @@ export default function useRecipeCalculator(storageReady) {
   }, [activeRecipe]);
 
   const ratioFactor = useMemo(() => {
+    if (ratioScaleTarget?.type === "count") {
+      const baseCount = number(activeRecipe?.baseCount);
+      if (ratioScaleTarget.value === "" || baseCount <= 0) return 1;
+      return number(ratioScaleTarget.value) / baseCount;
+    }
     if (ratioScaleTarget?.type === "weight") {
       if (ratioScaleTarget.value === "" || baseRatioTotals.totalWeight <= 0)
         return 1;
@@ -119,6 +151,19 @@ export default function useRecipeCalculator(storageReady) {
     ratioAnchor,
     ratioScaleTarget,
   ]);
+
+  const updateRecipeYield = (field, value) => {
+    setRecipes((prev) =>
+      prev.map((recipe) =>
+        recipe.id === selectedRecipeId
+          ? {
+              ...recipe,
+              [field]: value,
+            }
+          : recipe,
+      ),
+    );
+  };
 
   const calculatedRatioIngredients = useMemo(() => {
     if (!activeRecipe) return [];
@@ -256,6 +301,8 @@ export default function useRecipeCalculator(storageReady) {
           price: 0,
         },
       ],
+      baseCount: 1,
+      baseUnit: "کیلو",
     };
     setRecipes((prev) => [...prev, newRec]);
     setSelectedRecipeId(newRec.id);
@@ -300,6 +347,7 @@ export default function useRecipeCalculator(storageReady) {
     addRecipeBaseItem,
     removeRecipeBaseItem,
     createNewRecipe,
-    deleteCurrentRecipe
+    deleteCurrentRecipe,
+    updateRecipeYield,
   };
 }

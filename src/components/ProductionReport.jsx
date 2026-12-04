@@ -82,7 +82,7 @@ export default function ProductionReport({ product, reportDate, data, money, cal
                     data.extras.map((extra) => (
                       <tr key={extra.id}>
                         <td>{extra.name || "هزینهٔ بدون عنوان"}</td>
-                        <td>{money(extra.amount)}</td>
+                        <td>{money(number(extra.amount) * (extra.perPack ? number(data.packCount) : 1))}</td>
                       </tr>
                     ))
                   ) : (

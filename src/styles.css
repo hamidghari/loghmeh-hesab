@@ -789,10 +789,22 @@ input[type="number"] {
 
 .extra-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 30px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 30px;
   align-items: end;
   gap: 12px;
   min-width: 0;
+}
+
+.extra-mode-field select {
+  width: 100%;
+  height: 38px;
+  border: 1px solid #e7eae5;
+  border-radius: 6px;
+  padding: 0 8px;
+  background: #fff;
+  color: #28332b;
+  font: inherit;
+  font-size: 12px;
 }
 
 .extra-name-field {
@@ -803,6 +815,7 @@ input[type="number"] {
   border: 1px solid #e7eae5;
   border-radius: 6px;
   padding: 0 10px;
+  gap: 8px;
 }
 
 .extra-name-field:focus-within {
@@ -989,6 +1002,51 @@ input[type="number"] {
     min-width: 0;
   }
 
+  .extra-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px 8px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 2px 6px rgba(28, 52, 36, 0.035);
+    position: relative;
+  }
+
+  .extra-list {
+    gap: 10px;
+  }
+
+  .extra-name-field {
+    grid-column: 1 / -1;
+    height: 34px;
+    padding-left: 40px;
+  }
+
+  .extra-mode-field select,
+  .extra-row .input-wrap {
+    height: 34px;
+  }
+
+  .extra-row > .extra-remove {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    display: grid;
+    width: 32px;
+    height: 34px;
+    margin: 0;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-right: 1px solid #edf0ed;
+    border-radius: 0;
+    background: transparent;
+    color: #a34c40;
+    font-size: 19px;
+    line-height: 1;
+  }
+
   .topbar {
     height: auto;
     min-height: 66px;
@@ -1157,7 +1215,7 @@ input[type="number"] {
       "ingredient-name ingredient-name ingredient-name ingredient-name ingredient-name ingredient-name"
       "ingredient-quantity ingredient-quantity ingredient-quantity ingredient-unit ingredient-unit ingredient-unit"
       "ingredient-price ingredient-price ingredient-price ingredient-cost ingredient-cost ingredient-cost";
-    gap: 2px 7px;
+    gap: 2px 6px;
   }
 
   .ratio-table-editing tbody tr {
@@ -1167,7 +1225,7 @@ input[type="number"] {
       "name name name name name name"
       "quantity quantity quantity unit unit unit"
       "price price price cost cost cost";
-    gap: 2px 7px;
+    gap: 0px 7px;
   }
 
   .ratio-table-editing tbody td {
@@ -1186,7 +1244,7 @@ input[type="number"] {
     align-items: center;
     gap: 7px;
     min-width: 0;
-    padding: 2px 0 5px;
+    padding: 0 0 3px 0;
   }
 
   .ratio-table-editing .ratio-ingredient-name-cell::before {
@@ -1312,7 +1370,7 @@ input[type="number"] {
     align-items: center;
     gap: 7px;
     min-width: 0;
-    padding: 2px 0 5px;
+    padding: 2px 0;
     border-bottom: 0;
   }
 
@@ -1389,7 +1447,7 @@ input[type="number"] {
   .ingredients-panel .ingredient-cost-cell {
     grid-template-columns: minmax(42px, 0.55fr) minmax(0, 1.45fr);
     gap: 2px;
-    padding: 5px 0;
+    padding: 2px 0;
     border-bottom: 0;
   }
 
@@ -1435,7 +1493,7 @@ input[type="number"] {
     align-items: center;
     gap: 8px;
     min-width: 0;
-    padding: 7px 0;
+    padding: 3px 0;
     border-bottom: 1px solid #f0f1ee;
     font-size: 11px;
     text-align: right;
@@ -2347,7 +2405,7 @@ input[type="number"] {
 
 .ratio-targets-line {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 12px;
   width: 100%;
 }
@@ -2394,6 +2452,17 @@ input[type="number"] {
 .ratio-target-input-wrap input:disabled {
   color: #8c938d;
   cursor: not-allowed;
+}
+
+.ratio-target-input-wrap select {
+  flex: 0 0 auto;
+  max-width: 92px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: #556057;
+  font: inherit;
+  font-size: 11px;
 }
 
 .ratio-target-input-wrap small {
